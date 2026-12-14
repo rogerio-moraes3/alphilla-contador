@@ -1,0 +1,313 @@
+// Todos os valores financeiros são centavos inteiros. null = valor não informado.
+export const PLATFORMS = Object.freeze(['99', 'inDrive', 'Uber', 'Particular'])
+export const defaults = Object.freeze({
+  values: false, hidden: Object.freeze([]), goalType: 'rides', rides: 40, revenue: 35000
+})
+const NAME = 'alphilla-contador'
+const FORMAT = 1
+const LAST_MS = 253402300799999 // 31/12/9999, 23h59min59s999 UTC
+const ALL = ['entries', 'goals', 'settings']
+const pad = n => String(n).padStart(2, '0')
+export function localDate(d = new Date()) {
+  return [String(d.getFullYear()).padStart(4, '0'), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
+}
+export function localTime(d = new Date()) {
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(':')
+}
+
+function check(ok, text = 'Dados inválidos. Confira os campos.') {
+  if (!ok) throw new Error(text)
+}
+function validDate(date) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000')) return false
+  const d = new Date(date + 'T00:00:00Z')
+  return !isNaN(+d) && d.toISOString().slice(0, 10) === date
+}
+function bounds(start, end) {
+  check(validDate(start) && validDate(end) && start <= end, 'Período inválido.')
+  return IDBKeyRange.bound(start, end)
+}
+const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max
+function goalFields({ goalType, rides, revenue }) {
+  check(['rides', 'revenue'].includes(goalType) && integer(rides, 1, 9999)
+    && integer(revenue, 1, 999999999), 'Confira as metas de corridas e faturamento.')
+  return { goalType, rides, revenue }
+}
+function preferences(prefs) {
+  const { values, hidden } = prefs
+  check(typeof values === 'boolean' && Array.isArray(hidden)
+    && hidden.every(p => PLATFORMS.includes(p)) && new Set(hidden).size === hidden.length)
+  return { values, hidden: [...hidden], ...goalFields(prefs) }
+}
+function validateEntry({ id, type, platform, amount, description, date, time, created }) {
+  check(typeof id === 'string' && /^[\w-]{1,128}$/.test(id) && integer(created, 0, LAST_MS))
+  check(validDate(date) && typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time),
+    'Confira a data e o horário.')
+  check(typeof description === 'string' && description.length <= 4096, 'Descrição inválida ou muito longa.')
+  if (type === 'ride') {
+    check(PLATFORMS.includes(platform), 'Plataforma inválida.')
+    check(amount === null || integer(amount, 0, 999999999), 'Valor da corrida inválido.')
+  } else {
+    check(type === 'expense' && platform === '')
+    check(integer(amount, 1, 999999999), 'Informe uma despesa maior que zero.')
+  }
+  return { id, type, platform, amount, description, date, time, created }
+}
+
+let connection
+function open() {
+  if (!connection) connection = new Promise((resolve, reject) => {
+    const request = indexedDB.open(NAME, 2)
+    request.onupgradeneeded = ({ oldVersion }) => {
+      const db = request.result
+      if (oldVersion < 1) {
+        db.createObjectStore('entries', { keyPath: 'id' }).createIndex('date', 'date')
+        db.createObjectStore('goals', { keyPath: 'date' })
+        db.createObjectStore('settings')
+      }
+      if (oldVersion < 2) {
+        // Novos índices são preenchidos a partir dos registros já existentes.
+        const entries = request.transaction.objectStore('entries')
+        entries.createIndex('platformDate', ['platform', 'date', 'time', 'created'])
+        entries.createIndex('typeDate', ['type', 'date'])
+      }
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = db.onclose = () => { connection = undefined; db.close() }
+      resolve(db)
+    }
+  }).catch(error => { connection = undefined; throw error })
+  return connection
+}
+function read(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+// Uma edição, seus metadados e a meta do dia são gravados na mesma transação.
+// Só confirmamos a operação na interface após o commit do IndexedDB.
+async function run(stores, write, action) {
+  const db = await open()
+  const tx = write ? db.transaction(stores, 'readwrite', { durability: 'strict' })
+    : db.transaction(stores, 'readonly')
+  const done = new Promise((resolve, reject) => {
+    tx.oncomplete = resolve
+    tx.onabort = () => reject(tx.error || new Error('Operação interrompida.'))
+  })
+  try {
+    const result = await action(Object.fromEntries(stores.map(name => [name, tx.objectStore(name)])))
+    await done
+    return result
+  } catch (error) {
+    try { tx.abort() } catch { /* transação já encerrada */ }
+    await done.catch(() => {})
+    if (error.name === 'AbortError' && tx.error) error = tx.error
+    if (error.name === 'QuotaExceededError') throw new Error('Sem espaço para salvar. Libere espaço no dispositivo.')
+    if (error.name === 'ConstraintError') throw new Error('O backup contém lançamentos já existentes fora do período. Nada foi alterado.')
+    throw error
+  }
+}
+const prefsOf = async settings => preferences((await read(settings.get('prefs'))) || defaults)
+async function snapshot({ settings, goals }, date, save = true) {
+  const existing = await read(goals.get(date))
+  if (existing) return existing
+  let prior
+  if (date < localDate()) prior = (await read(goals.openCursor(IDBKeyRange.upperBound(date), 'prev')))?.value
+  const goal = { date, ...goalFields(prior || await prefsOf(settings)) }
+  if (save) goals.put(goal)
+  return goal
+}
+export async function init() {
+  navigator.storage?.persist?.().catch(() => {})
+  return run(['settings', 'goals'], true, async stores => {
+    await snapshot(stores, localDate())
+    return prefsOf(stores.settings)
+  })
+}
+export const getPrefs = () => run(['settings'], false, ({ settings }) => prefsOf(settings))
+export function savePrefs(patch) {
+  const date = localDate()
+  return run(['settings', 'goals'], true, async ({ settings, goals }) => {
+    const old = await prefsOf(settings)
+    const next = preferences({ ...old, ...patch })
+    if (next.goalType === 'revenue' && old.goalType !== 'revenue') next.values = true
+    settings.put(next, 'prefs')
+    if (['goalType', 'rides', 'revenue'].some(key => key in patch)) {
+      goals.put({ date, ...goalFields(next) })
+    }
+    return next
+  })
+}
+
+const desc = (a, b) => a < b ? 1 : a > b ? -1 : 0
+const latest = (a, b) => desc(a.date, b.date) || desc(a.time, b.time) || desc(a.created, b.created) || desc(a.id, b.id)
+export function day(date = localDate()) {
+  check(validDate(date), 'Data inválida.')
+  const today = date === localDate()
+  return run(ALL, today, async stores => {
+    const [entries, goal] = await Promise.all([
+      read(stores.entries.index('date').getAll(date)), snapshot(stores, date, today)
+    ])
+    return { entries: entries.sort(latest), goal }
+  })
+}
+async function select({ entries, goals }, keyRange) {
+  const [rows, targets] = await Promise.all([
+    read(entries.index('date').getAll(keyRange)), read(goals.getAll(keyRange))
+  ])
+  return { entries: rows.sort(latest), goals: targets.reverse() }
+}
+export function range(start, end) {
+  const keyRange = bounds(start, end)
+  return run(['entries', 'goals'], false, stores => select(stores, keyRange))
+}
+
+// Desempata toques gravados no mesmo milissegundo, inclusive entre abas.
+async function reserve(settings, n) {
+  const last = await read(settings.get('last'))
+  const first = Math.max(Date.now(), last <= LAST_MS - n ? last + 1 : 0)
+  settings.put(first + n - 1, 'last')
+  return first
+}
+export function putEntry(input) {
+  const now = new Date()
+  return run(ALL, true, async stores => {
+    const { entries, settings } = stores
+    const previous = input.id ? await read(entries.get(input.id)) : null
+    check(!input.id || previous, 'Lançamento já removido. Atualize a consulta.')
+    const row = {
+      platform: '', description: '', amount: null, date: localDate(now), time: localTime(now),
+      ...previous, ...input, id: previous?.id ?? crypto.randomUUID(),
+      created: previous?.created ?? await reserve(settings, 1)
+    }
+    if (typeof row.time === 'string' && row.time.length === 5) row.time += ':00'
+    const entry = validateEntry(row)
+    await snapshot(stores, entry.date)
+    if (previous) entries.put(entry)
+    else entries.add(entry)
+    return entry
+  })
+}
+export function removeEntry(id) {
+  return run(['entries'], true, ({ entries }) => read(entries.delete(id)))
+}
+function platformRange(date, platform) {
+  check(PLATFORMS.includes(platform) && validDate(date))
+  return IDBKeyRange.bound([platform, date], [platform, date, []])
+}
+export function undoRide(date, platform) {
+  const keyRange = platformRange(date, platform)
+  return run(['entries'], true, async ({ entries }) => {
+    const cursor = await read(entries.index('platformDate').openCursor(keyRange, 'prev'))
+    if (!cursor) return null
+    cursor.delete()
+    return cursor.value
+  })
+}
+export function setCount(date, platform, count, expectedIds) {
+  const keyRange = platformRange(date, platform)
+  check(integer(count, 0, 9999), 'Informe uma quantidade de 0 a 9.999.')
+  const time = localTime()
+  return run(ALL, true, async stores => {
+    const { entries, settings } = stores
+    const ids = await read(entries.index('platformDate').getAllKeys(keyRange))
+    if (expectedIds) {
+      const existing = new Set(expectedIds)
+      check(ids.length === existing.size && ids.every(id => existing.has(id)),
+        'Os lançamentos mudaram. Confira a quantidade e tente novamente.')
+    }
+    const delta = count - ids.length
+    if (delta > 0) {
+      await snapshot(stores, date)
+      const created = await reserve(settings, delta)
+      for (let i = 0; i < delta; i++) {
+        entries.add({ id: crypto.randomUUID(), type: 'ride', platform, date, time,
+          amount: null, description: '', created: created + i })
+      }
+    } else {
+      for (let i = count; i < ids.length; i++) entries.delete(ids[i])
+    }
+    return count
+  })
+}
+
+export function backup(start = null, end = null) {
+  const keyRange = start === null && end === null ? undefined : bounds(start, end)
+  return run(ALL, false, async stores => ({
+    app: NAME, version: FORMAT, exportedAt: new Date().toISOString(), start, end,
+    prefs: await prefsOf(stores.settings), ...await select(stores, keyRange)
+  }))
+}
+export function validateBackup(obj) {
+  try {
+    check(obj?.app === NAME && obj.version === FORMAT)
+    const { start, end, exportedAt } = obj
+    const full = start === null && end === null
+    check(full || (validDate(start) && validDate(end) && start <= end))
+    check(typeof exportedAt === 'string' && !isNaN(Date.parse(exportedAt)))
+    check(Array.isArray(obj.entries) && Array.isArray(obj.goals))
+    const inside = date => full || (date >= start && date <= end)
+    const dates = new Set()
+    const goals = obj.goals.map(item => {
+      const { date } = item
+      check(validDate(date) && inside(date) && !dates.has(date))
+      dates.add(date)
+      return { date, ...goalFields(item) }
+    })
+    const ids = new Set()
+    const entries = obj.entries.map(item => {
+      const entry = validateEntry(item)
+      check(!ids.has(entry.id) && dates.has(entry.date))
+      ids.add(entry.id)
+      return entry
+    })
+    return { app: NAME, version: FORMAT, exportedAt, start, end, entries, goals, prefs: preferences(obj.prefs) }
+  } catch {
+    throw new Error('Backup inválido, incompatível ou com registros duplicados. Nada foi alterado.')
+  }
+}
+export function restore(obj) {
+  const { start, end, entries, goals, prefs } = validateBackup(obj)
+  return run(ALL, true, async stores => {
+    if (start === null) {
+      stores.entries.clear()
+      stores.goals.clear()
+      stores.settings.clear()
+      stores.settings.put(prefs, 'prefs')
+    } else {
+      // Arquivo parcial mantém as preferências e todos os dias fora do período.
+      const keyRange = bounds(start, end)
+      const ids = await read(stores.entries.index('date').getAllKeys(keyRange))
+      for (const id of ids) stores.entries.delete(id)
+      stores.goals.delete(keyRange)
+    }
+    for (const goal of goals) stores.goals.add(goal)
+    let last = 0
+    for (const entry of entries) {
+      stores.entries.add(entry)
+      last = Math.max(last, entry.created)
+    }
+    const previous = start === null ? 0 : (await read(stores.settings.get('last'))) ?? 0
+    if (last > previous) stores.settings.put(last, 'last')
+  })
+}
+function quoted(value) {
+  // Impede que uma descrição livre vire fórmula no Excel ou LibreOffice.
+  const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(value) ? "'" + value : value
+  return '"' + safe.replaceAll('"', '""') + '"'
+}
+const decimal = cents => cents == null ? '' : Math.floor(cents / 100) + ',' + pad(cents % 100)
+export function toCSV({ entries, goals }) {
+  const byDate = new Map(goals.map(g => [g.date, g]))
+  const lines = ['Data;Hora;Tipo;Plataforma;Valor (R$);Descrição;Meta de corridas;Meta de faturamento (R$);ID']
+  for (const e of entries) {
+    const goal = byDate.get(e.date)
+    lines.push([e.date.split('-').reverse().join('/'), e.time, e.type === 'ride' ? 'Corrida' : 'Despesa',
+      e.platform, decimal(e.amount), quoted(e.description), goal?.goalType === 'rides' ? goal.rides : '',
+      goal?.goalType === 'revenue' ? decimal(goal.revenue) : '', quoted(e.id)].join(';'))
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n'
+}

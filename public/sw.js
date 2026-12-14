@@ -1,0 +1,34 @@
+// Execute python tools/version.py a cada publicação após alterar o aplicativo.
+const VERSION = 'b2a56843ec2b252c'
+const PREFIX = 'alphilla-contador-shell-'
+const CACHE = PREFIX + VERSION
+const FILES = [
+  'index.html','app.js','ui.js','db.js','history.js','settings.js','style.css','history.css',
+  'manifest.webmanifest','icon-192.png','icon-512.png','maskable.png','car.svg'
+]
+const base = self.registration.scope
+const paths = new Set(FILES.map(path => new URL(path,base).href))
+
+self.addEventListener('install', event => {
+  // Instala somente quando todos os recursos da versão estiverem disponíveis.
+  event.waitUntil(caches.open(CACHE).then(cache =>
+    cache.addAll([...paths].map(url => new Request(url,{cache:'reload'})))))
+})
+self.addEventListener('activate', event => {
+  // A versão anterior continua até a última janela aberta ser fechada.
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name)
+    }
+    await self.clients.claim()
+  })())
+})
+self.addEventListener('fetch', event => {
+  const {request} = event
+  if (request.method !== 'GET' || !request.url.startsWith(base)) return
+  const url = new URL(request.url)
+  url.search = ''
+  const key = url.href === base ? base + 'index.html' : url.href
+  if (!paths.has(key)) return
+  event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(key)) || fetch(request)))
+})

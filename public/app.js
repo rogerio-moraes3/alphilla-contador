@@ -1,0 +1,238 @@
+import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs } from './db.js'
+import { $, icon, money, brDate, parseMoney } from './ui.js'
+import { openSettings, goBack, closeSettings } from './settings.js'
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache:'none' })
+    .catch(() => notify('Modo offline indisponível. Reconecte e reabra o app.'))
+}
+let prefs, displayedDate, currentGoal, revision = 0, toastTimer, pendingForm = false
+const weekday = new Intl.DateTimeFormat('pt-BR', { weekday:'long' })
+const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits:1 })
+const sync = 'BroadcastChannel' in window ? new BroadcastChannel('alphilla-contador') : null
+const cards = new Map()
+
+function notify(message) {
+  clearTimeout(toastTimer)
+  $('toast').textContent = message
+  $('toast').hidden = false
+  toastTimer = setTimeout(() => { $('toast').hidden = true }, 3200)
+}
+function report(error) {
+  console.error(error)
+  notify(error.name === 'Error' ? error.message : 'Falha no armazenamento local. Confira o espaço disponível e tente de novo.')
+}
+function prepare() {
+  $('settings').innerHTML = icon('gear')
+  $('back').innerHTML = icon('back')
+  $('target-icon').innerHTML = icon('goals')
+  $('income-tab').insertAdjacentHTML('afterbegin', icon('up'))
+  $('expense-tab').insertAdjacentHTML('afterbegin', icon('down'))
+  document.querySelectorAll('#summary span').forEach((item,i) => {
+    item.insertAdjacentHTML('afterbegin', icon(['up','down','wallet'][i]))
+    item.firstElementChild.classList.add(['positive','negative','lime'][i])
+  })
+  for (const [i,name] of PLATFORMS.entries()) {
+    const card = document.createElement('article')
+    card.className = 'platform panel'
+    card.innerHTML = `<div><span class="platform-name brand-${i}">${name}</span><small hidden></small></div>
+      <button data-minus="${name}" aria-label="Remover última corrida de ${name}">${icon('minus')}</button>
+      <strong data-count="${name}" aria-live="polite"></strong>
+      <button data-plus="${name}" aria-label="Adicionar corrida de ${name}">${icon('plus')}</button>`
+    cards.set(name, card)
+    $('cards').append(card)
+  }
+  $('cards').insertAdjacentHTML('beforeend','<p id="empty" class="panel empty" hidden>Ative uma plataforma em Configurações para registrar corridas.</p>')
+}
+function render({ entries, goal }, date) {
+  displayedDate = date
+  currentGoal = goal
+  const dow = weekday.format(new Date(date + 'T12:00:00'))
+  $('date').textContent = brDate(date) + ' — ' + dow[0].toUpperCase() + dow.slice(1)
+  const totals = Object.fromEntries(PLATFORMS.map(p => [p,{count:0, amount:0}]))
+  let count = 0, income = 0, spent = 0, expenses = 0
+  for (const e of entries) {
+    if (e.type === 'ride') {
+      count++
+      totals[e.platform].count++
+      totals[e.platform].amount += e.amount ?? 0
+      income += e.amount ?? 0
+    } else {
+      expenses++
+      spent += e.amount
+    }
+  }
+  for (const [name,card] of cards) {
+    const n = totals[name].count
+    const value = card.querySelector('strong')
+    value.textContent = n
+    value.className = n >= 1000 ? 'thousands' : n >= 100 ? 'many' : ''
+    const subtotal = card.querySelector('small')
+    subtotal.textContent = money(totals[name].amount)
+  }
+  $('spent').textContent = money(spent)
+  $('expense-count').textContent = expenses === 1 ? '1 despesa registrada' : expenses + ' despesas registradas'
+  for (const [id,amount] of [['total-income',income],['total-expense',spent],['balance',income-spent]]) {
+    const block = $(id)
+    block.textContent = money(amount)
+    if (id === 'balance') block.className = amount < 0 ? 'negative' : 'lime'
+    block.classList.toggle('long',block.textContent.length > 9)
+    block.classList.toggle('wide',block.textContent.length > 11)
+  }
+  const financial = goal.goalType === 'revenue'
+  const n = financial ? income : count
+  const target = goal[goal.goalType]
+  const rate = n * 100 / target
+  $('goal').classList.toggle('revenue',financial)
+  $('goal-label').textContent = financial ? 'Meta de faturamento' : 'Total de corridas hoje'
+  $('rides-today').textContent = financial ? count + (count === 1 ? ' corrida' : ' corridas') : ''
+  $('current').textContent = financial ? money(income) : count
+  $('target').textContent = financial ? money(target) : target
+  $('percentage').textContent = percent.format(n < target ? Math.min(rate,99.9) : rate) + '%'
+  $('bar').value = Math.min(100,rate)
+  $('remaining').classList.toggle('achieved',n >= target)
+  $('goal-caption').hidden = n >= target
+  if (n >= target) {
+    $('remaining').textContent = 'META DIÁRIA ATINGIDA!'
+  } else {
+    const left = target - n
+    $('remaining').innerHTML = financial ? 'Faltam <b>' + money(left) + '</b>' :
+      left === 1 ? 'Falta <b>1</b> corrida' : 'Faltam <b>' + left + '</b> corridas'
+  }
+  renderMode()
+}
+function renderMode() {
+  for (const button of document.querySelectorAll('[data-values]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.values === String(prefs.values)))
+  }
+  for (const [name,card] of cards) {
+    card.hidden = prefs.hidden.includes(name)
+    card.querySelector('small').hidden = !prefs.values
+  }
+  $('empty').hidden = prefs.hidden.length !== PLATFORMS.length
+  $('warning').hidden = prefs.values || currentGoal?.goalType !== 'revenue'
+}
+async function refresh(withPrefs = false) {
+  const id = ++revision
+  const date = localDate()
+  const [data, config] = await Promise.all([day(date), withPrefs ? getPrefs() : null])
+  if (revision !== id) return
+  if (config) prefs = config
+  render(data,date)
+}
+function changed() {
+  sync?.postMessage('changed')
+  return refresh(true).catch(report)
+}
+function checkDate(force = false) {
+  if (prefs && (force || localDate() !== displayedDate)) refresh(force).catch(report)
+}
+function resetRide() {
+  $('ride').reset()
+  $('ride').hidden = true
+  $('register').hidden = false
+}
+function switchTab(income) {
+  if (pendingForm) return
+  resetRide()
+  $('income-tab').setAttribute('aria-pressed',String(income))
+  $('expense-tab').setAttribute('aria-pressed',String(!income))
+  $('income').hidden = !income
+  $('expense').hidden = income
+  checkDate()
+}
+function rideForm(platform) {
+  $('platform').textContent = platform
+  $('platform').className = 'brand-' + PLATFORMS.indexOf(platform)
+  $('register').hidden = true
+  $('ride').hidden = false
+  $('ride-amount').focus({preventScroll:true})
+}
+function readAmount(field, expense) {
+  const value = parseMoney(field.value)
+  if (value === null || (expense && value === 0)) {
+    field.focus()
+    notify(expense ? 'Informe uma despesa maior que zero.' : 'Informe um valor em reais e centavos.')
+    return null
+  }
+  return value
+}
+async function saveForm(form, entry) {
+  if (pendingForm) return
+  pendingForm = true
+  const buttons = form.querySelectorAll('button')
+  buttons.forEach(button => button.disabled = true)
+  try {
+    await putEntry(entry)
+    if (form === $('ride')) resetRide()
+    else { form.reset(); document.activeElement?.blur() }
+    await changed()
+  } catch (error) { report(error) }
+  finally {
+    pendingForm = false
+    buttons.forEach(button => button.disabled = false)
+  }
+}
+$('income-tab').onclick = () => switchTab(true)
+$('expense-tab').onclick = () => switchTab(false)
+$('cards').onclick = event => {
+  const button = event.target.closest('button')
+  if (!button) return
+  const { plus, minus } = button.dataset
+  if (plus && prefs.values) return rideForm(plus)
+  const operation = minus ? undoRide(localDate(),minus) : putEntry({type:'ride',platform:plus,amount:null})
+  operation.then(changed).catch(report)
+}
+document.querySelector('.switch').onclick = event => {
+  const choice = event.target.closest('button')
+  if (!choice) return
+  const values = choice.dataset.values === 'true'
+  if (prefs.values === values) return
+  prefs.values = values
+  renderMode()
+  savePrefs({ values }).then(changed).catch(err => { report(err); checkDate(true) })
+}
+$('cancel-ride').onclick = resetRide
+$('no-value').onclick = () => saveForm($('ride'), {type:'ride',platform:$('platform').textContent,amount:null})
+$('ride').onsubmit = event => {
+  event.preventDefault()
+  const amount = readAmount($('ride-amount'), false)
+  if (amount !== null) saveForm($('ride'), {type:'ride',platform:$('platform').textContent,amount})
+}
+$('spend').onsubmit = event => {
+  event.preventDefault()
+  const amount = readAmount($('expense-amount'), true)
+  if (amount !== null) saveForm($('spend'), {type:'expense',description:$('description').value.trim(),amount})
+}
+$('expense-amount').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('description').focus() }
+}
+$('settings').onclick = () => {
+  if (pendingForm) return
+  history.pushState({settings:true},'')
+  openSettings({notify,changed,report,close:() => history.back()})
+}
+$('back').onclick = goBack
+window.addEventListener('popstate', () => {
+  if ($('admin').hidden) return
+  if (goBack(true)) history.pushState({settings:true},'')
+  else { closeSettings(); checkDate(true) }
+})
+document.addEventListener('pointerdown', () => navigator.storage?.persist?.().catch(()=>{}), {once:true})
+document.addEventListener('click', () => checkDate(),true)
+document.addEventListener('submit', () => checkDate(),true)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDate(true) })
+for (const event of ['focus','pageshow']) window.addEventListener(event, () => checkDate(true))
+if (sync) sync.onmessage = () => checkDate(true)
+setInterval(() => { if (!document.hidden) checkDate() },1000)
+prepare()
+try {
+  prefs = await init()
+  await refresh()
+  $('home').inert = false
+} catch (error) {
+  console.error(error)
+  $('home').inert = false
+  $('home').innerHTML = '<div class="panel stack"><h2>Armazenamento indisponível</h2><p>Libere espaço ou habilite os dados de sites no Chrome e reabra o aplicativo.</p><button class="primary">Tentar de novo</button></div>'
+  $('home').querySelector('button').onclick = () => location.reload()
+}
