@@ -1,3 +1,9 @@
+# Alphilla Contador · homologação V3
+
+Ramo local `homologacao/contador-v3`. Veja [progresso e testes](PROGRESSO.md) e [lojas futuras](LOJAS.md). Para testar com **dados fictícios**, no PowerShell defina `$env:ALPHILLA_DEV_DIR = Join-Path $env:TEMP 'alphilla-contador-homologacao-v3'`, execute `node server/dev.mjs 8787` e abra http://127.0.0.1:8787/ no computador. A opção Configurações → Acesso e planos usa contas de simulação. Ative os sete dias para conferir o Premium e use um perfil de navegador separado para o segundo participante. Convites são locais. Nunca publique este servidor. Os preços ficam em `public/plans.js`. A publicação anterior não foi alterada.
+
+As notas abaixo descrevem o ponto de recuperação V2. Os recursos Premium, a agenda e a verificação experimental da Cakto foram adicionados apenas na V3.
+
 # Alphilla Contador · revisão isolada de 14/12/2026
 
 **Somente desenvolvimento.** A branch `dev/alphilla-pwa-v2` parte de `cb1bd6e`. A publicação existente continua separada. Use o [relatório de validação](ENTREGA.md), os [requisitos](PRD.md), as [mudanças](CHANGELOG.md) e o [guia do simulador](server/README.md) para avaliar esta cópia. Nenhuma oferta está liberada para venda.

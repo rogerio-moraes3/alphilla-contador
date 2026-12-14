@@ -295,3 +295,11 @@ dialog::backdrop {background:#000b}
   #spend label {gap:1px}
   #spend {padding-block:4px;gap:3px}
 }
+
+.zero {color:var(--p99)}
+#admin.quick {height:100dvh;display:flex;flex-direction:column}
+#admin.quick #content {min-height:0;overflow:auto;overscroll-behavior:contain}
+#admin.quick header {flex:none}
+#schedule input[type=time] {width:100%;min-width:0}
+
+[data-plus] svg {filter:drop-shadow(0 1px 1px #075c28)}

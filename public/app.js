@@ -1,5 +1,5 @@
 import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs, setWritePolicy } from './db.js'
-import { canWrite, initAccess } from './access.js'
+import { canWrite, initAccess, premium } from './access.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
 
@@ -55,6 +55,7 @@ function prepare() {
 function render({ entries, goal }, date) {
   if (date !== displayedDate || (dayEmpty && entries.length)) setTimeout(scheduleCopy,3500)
   dayEmpty = !entries.length
+  if (displayedDate && date !== displayedDate) admin?.refreshReport()
   displayedDate = date
   currentGoal = goal
   const dow = weekday.format(new Date(date + 'T12:00:00'))
@@ -85,7 +86,7 @@ function render({ entries, goal }, date) {
   for (const [id,amount] of [['total-income',income],['total-expense',spent],['balance',income-spent]]) {
     const block = $(id)
     block.textContent = money(amount)
-    if (id === 'balance') block.className = amount < 0 ? 'negative' : 'lime'
+    if (id === 'balance') block.className = amount < 0 ? 'negative' : amount ? 'lime' : 'zero'
     block.classList.toggle('long',block.textContent.length > 9)
     block.classList.toggle('wide',block.textContent.length > 11)
   }
@@ -132,9 +133,16 @@ async function refresh(withPrefs = false) {
   }
   render(data,date)
 }
+let recordTimer
+function recordsChanged(invalidate = false) {
+  if (!premium()) return
+  clearTimeout(recordTimer)
+  recordTimer = setTimeout(() => import('./records.js')
+    .then(m => m.checkRecord(notify,invalidate)).catch(console.warn),350)
+}
 function changed() {
   sync?.postMessage('changed')
-  return refresh(true).catch(report)
+  return refresh(true).then(() => recordsChanged(!$('admin').hidden)).catch(report)
 }
 function checkDate(force = false) {
   if (prefs && (force || localDate() !== displayedDate)) refresh(force).catch(report)
@@ -257,7 +265,7 @@ document.addEventListener('click', () => checkDate(),true)
 document.addEventListener('submit', () => checkDate(),true)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDate(true) })
 for (const event of ['focus','pageshow']) window.addEventListener(event, () => checkDate(true))
-if (sync) sync.onmessage = () => { checkDate(true); admin?.refreshReport() }
+if (sync) sync.onmessage = () => { checkDate(true); admin?.refreshReport(); recordsChanged(true) }
 document.addEventListener('visibilitychange', () => admin?.refreshReport())
 setInterval(() => { if (!document.hidden) checkDate() },1000)
 prepare()
@@ -266,6 +274,7 @@ try {
   applyTheme(prefs.theme)
   await refresh()
   $('home').inert = false
+  if (/^#convite=[\w-]{32}$/.test(location.hash)) notify('Convite recebido. Abra Configurações → Desafios.')
 } catch (error) {
   console.error(error)
   $('home').inert = false

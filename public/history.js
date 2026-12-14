@@ -94,7 +94,7 @@ function report(stats, start, end, goals, filtered) {
       ${metric('Corridas', all.rides)}
       ${metric('Receitas', money(all.revenue), 'positive')}
       ${metric('Despesas', money(all.expenses), 'negative')}
-      ${metric('Saldo', money(balance), balance < 0 ? 'negative' : 'hist-accent')}
+      ${metric('Saldo', money(balance), balance < 0 ? 'negative' : balance ? 'hist-accent' : 'zero')}
     </div>
     <table class="hist-table"><thead><tr><th>Plataforma</th><th>Corridas</th><th>Receitas</th></tr></thead>
       <tbody>${PLATFORMS.map(p => `<tr><th>${platformLabel(p)}</th><td>${platforms[p].rides}</td><td>${money(platforms[p].revenue)}</td></tr>`).join('')}</tbody>
@@ -201,7 +201,7 @@ function mount(root, ctx, editing, kind = '') {
     else controls.platform.closest('label').hidden = true
   }
   const page = { index: 0 }
-  let anchor = localDate(), end = anchor, period = 'day'
+  let anchor = localDate(), end = anchor, period = 'day', followsToday = !!kind
   let bounds, data, request = 0
   const showFields = () => { fields.innerHTML = dateFields(period, anchor, end) }
   const edit = entry => detail(root, ctx, view, refresh, entry)
@@ -228,6 +228,11 @@ function mount(root, ctx, editing, kind = '') {
     renderList(list, stats.rows, edit, page)
   }
   async function refresh(newDate) {
+    if (followsToday && anchor !== localDate()) {
+      anchor = end = localDate()
+      page.index = 0
+      showFields()
+    }
     if (editing && newDate && newDate !== anchor) {
       anchor = newDate
       page.index = 0
@@ -255,6 +260,7 @@ function mount(root, ctx, editing, kind = '') {
     }
   }
   function updateDate() {
+    followsToday = false
     const input = controls.anchor
     const value = input.value
     anchor = period === 'month' ? value + '-01' : period === 'year' ? yearOf(+value) + '-01-01' : value
@@ -269,6 +275,7 @@ function mount(root, ctx, editing, kind = '') {
     if (name === 'query') return
     page.index = 0
     if (name === 'period') {
+      followsToday = false
       period = controls.period.value
       if (!valid(anchor)) anchor = localDate()
       if (!valid(end) || end < anchor) end = anchor
@@ -300,6 +307,7 @@ function mount(root, ctx, editing, kind = '') {
     if (!button || button.disabled) return
     const { shift, action } = button.dataset
     if (shift) {
+      followsToday = false
       anchor = move(anchor || localDate(), period, +shift)
       page.index = 0
       showFields()
@@ -387,7 +395,7 @@ function detail(root, ctx, view, refresh, entry, entries) {
     if (pending || !form.isConnected) return
     ctx.setBack(null)
     root.replaceChildren(view)
-    if (updated) await refresh(newDate)
+    if (updated || ctx.onRefresh) await refresh(newDate)
     if (view.isConnected) scroller.scrollTop = previousScroll
   }
   const cancel = () => close(false)
@@ -408,7 +416,7 @@ function detail(root, ctx, view, refresh, entry, entries) {
         const title = ride ? 'corrida de ' + entry.platform : 'despesa'
         const value = entry.amount == null ? 'sem valor informado' : 'de ' + money(entry.amount)
         if (!await ctx.confirm(`Excluir a ${title} ${value} em ${brDate(entry.date)} às ${entry.time.slice(0, 5)}?`)) return
-        await removeEntry(entry.id)
+        await removeEntry(entry.id,entry)
       } else if (count) {
         const next = Number(inputs.count.value), platform = inputs.platform.value
         if (next < matching.length) {
@@ -426,7 +434,7 @@ function detail(root, ctx, view, refresh, entry, entries) {
         }
         newDate = inputs.date.value
         await putEntry({ ...entry, date: newDate, time: inputs.time.value,
-          platform: ride ? inputs.platform.value : '', description: ride ? '' : inputs.description.value.trim(), amount })
+          platform: ride ? inputs.platform.value : '', description: ride ? '' : inputs.description.value.trim(), amount }, entry.id ? entry : null)
       }
     } catch (err) {
       error.textContent = err.message || 'Falha ao salvar. Tente novamente.'

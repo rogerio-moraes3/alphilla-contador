@@ -1,5 +1,5 @@
 // Execute python tools/version.py a cada publicação após alterar o aplicativo.
-const VERSION = '9621c83066704503'
+const VERSION = '625b808aa693f423'
 const PREFIX = 'alphilla-contador-shell-'
 const CACHE = PREFIX + VERSION
 const FILES = [
@@ -8,7 +8,7 @@ const FILES = [
   'access.js','backup.js','shifts.js'
 ]
 // Somente o servidor de ensaio injeta este prefixo e o acesso simulado.
-if (VERSION.startsWith('dev-')) FILES.push('account.js','lease.js')
+if (VERSION.startsWith('dev-')) FILES.push('account.js','lease.js','records.js','challenge.js','plans.js')
 const base = self.registration.scope
 const paths = new Set(FILES.map(path => new URL(path,base).href))
 

@@ -6,7 +6,7 @@ import math
 import hashlib
 from smoke import *
 
-BASE="cb1bd6e"
+BASE="5d935b8"
 N=5
 
 def base_files():
@@ -52,6 +52,7 @@ def benchmark(browser,files):
                 ctx.on("requestfailed",lambda r:print(r.url,r.failure))
                 session=ctx.new_cdp_session(page)
                 session.send("Emulation.setCPUThrottlingRate",{"rate":4})
+                session.send('Runtime.enable')
                 cold=opened(page,url)
                 ready(page)
                 try: until(page,'() => !!navigator.serviceWorker.controller',timeout=20000)
@@ -61,10 +62,11 @@ def benchmark(browser,files):
                 boot=page.evaluate(r"""() => [...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
                   .filter(e=>/\.(js|css)$|\/$/.test(e.name)).map(e=>[e.name.split('/').pop()||'index.html',e.encodedBodySize,e.transferSize])""")
                 shell=sum(len(files[p]) for p in paths)
-                assert set(paths)==set(files)-{'lease.js','account.js'}
+                assert set(paths)==set(files)-{'lease.js','account.js','records.js','challenge.js','plans.js'}
                 if 'access.js' in files:
                     assert not set(r[0] for r in boot)&{'history.js','settings.js','shifts.js','backup.js'}
                 logs=len(paths)
+                heap=session.send('Runtime.getHeapUsage')['usedSize']
                 ctx.set_offline(True)
                 warm=opened(page,url)
                 assert page.evaluate("!navigator.onLine")
@@ -90,14 +92,14 @@ def benchmark(browser,files):
                 page.reload()
                 count(page,'99',20)
                 print('perfil',len(rows)+1,'abertura',round(cold),'ms, offline',round(warm),'ms')
-                rows.append(dict(cold_ms=cold,offline_ms=warm,taps_ms=timings,
+                rows.append(dict(heap_bytes=heap,cold_ms=cold,offline_ms=warm,taps_ms=timings,
                     starter_resources=boot,initial_body=sum(row[1] for row in boot),
                     initial_browser_transfer=sum(row[2] for row in boot),
                     server_bytes_to_sw=shell,server_requests=logs))
     static=[p for p in files if p.endswith(('.js','.css','.html'))]
     return dict(all_bytes=sum(map(len,files.values())),web_bytes=sum(len(files[p]) for p in static),
                 web_count=len(static),taps_ms=stats([t for r in rows for t in r['taps_ms']]),
-                **{k:stats([r[k] for r in rows]) for k in ('initial_body','initial_browser_transfer','cold_ms','offline_ms','server_bytes_to_sw','server_requests')},samples=rows)
+                **{k:stats([r[k] for r in rows]) for k in ('heap_bytes','initial_body','initial_browser_transfer','cold_ms','offline_ms','server_bytes_to_sw','server_requests')},samples=rows)
 
 if __name__=='__main__':
     with sync_playwright() as pw:
@@ -111,4 +113,4 @@ if __name__=='__main__':
         browser.close()
     folder=Path('evidence')
     folder.mkdir(exist_ok=True)
-    (folder/'benchmark.json').write_text(json.dumps(output,indent=2)+'\n',encoding='utf-8')
+    (folder/'v3.json').write_text(json.dumps(output,indent=2)+'\n',encoding='utf-8')

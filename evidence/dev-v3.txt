@@ -1,0 +1,2 @@
+OK abertura offline com autorização de teste em 5 recargas {'median': 99, 'p95': 118.3, 'maximum': 118.3}
+OK agenda restaurada e horário inválido recusado

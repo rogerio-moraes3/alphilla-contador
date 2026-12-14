@@ -47,6 +47,7 @@ function now() {
 export function writable() {
   return !!current.exp && now() < current.exp && !invalid
 }
+export const premium = () => writable() && [TRIAL,'PREMIUM_LIFETIME'].includes(current.state)
 export function label() {
   if (invalid) return 'Confira o relógio e reconecte'
   if (!current.account) return 'Somente leitura'
@@ -108,7 +109,7 @@ async function resume(snapshot) {
 }
 
 export async function request(path, data) {
-  if (!enabled || !['access','login','trial','restore','logout','basic','intent','simulate'].includes(path)) {
+  if (!enabled || !['access','login','trial','restore','logout','basic','intent','simulate','challenge'].includes(path)) {
     throw Error('Simulador indisponível.')
   }
   let response

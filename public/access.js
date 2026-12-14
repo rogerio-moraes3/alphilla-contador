@@ -3,6 +3,7 @@ export const enabled = typeof document !== 'undefined' &&
   ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
   !!document.querySelector('meta[name="alphilla-dev"][content="local"]')
 let gate
+export const premium = () => enabled && !!gate?.premium()
 export async function initAccess() {
   if (!enabled || gate) return
   gate = await import('./lease.js')

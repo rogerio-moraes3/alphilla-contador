@@ -1,18 +1,13 @@
 // Laboratório isolado. A identidade e o adquirente são simulados exclusivamente no servidor.
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, generateKeyPairSync, createPrivateKey, createPublicKey, randomBytes, sign } from 'node:crypto'
+import { challenges } from './challenges.mjs'
 import { fakeProvider } from './provider-fixture.mjs'
 
-const PRODUCT = 'alphilla-contador'
+import {PRODUCT,ROUTES} from '../public/plans.js'
 const DAY = 86400000
 const INTENT_TTL = 15 * 60000
 const ACCOUNTS = new Set(['ana', 'bia', 'caio', 'expirada'])
-const ROUTES = Object.freeze({
-  BASIC_DIRECT: 1990,
-  PREMIUM_DIRECT: 2990,
-  PREMIUM_POPUP: 2490,
-  BASIC_TO_PREMIUM: 1000
-})
 const opaque = () => randomBytes(32).toString('base64url')
 const hash = s => createHash('sha256').update(s).digest('hex')
 const encode = obj => Buffer.from(JSON.stringify(obj)).toString('base64url')
@@ -69,6 +64,16 @@ export function commercial({ path = ':memory:', clock } = {}) {
   })
   const publicKey = createPublicKey(signingKey).export({format:'jwk'})
   const fixtures = fakeProvider(db)
+  const group = challenges(db,requireThat)
+  function challenge(token,params){
+    const account=accountOf(token)
+    return transaction(time=>{
+      const state=decision(account,time).state
+      const exit=['list','leave','close','withdraw'].includes(params.action)
+      requireThat(exit||['FREE_TRIAL_ACTIVE','PREMIUM_LIFETIME'].includes(state),'Acesso Premium necessário.',403)
+      return group(account,time,params)
+    })
+  }
 
   const order = ref => get('SELECT * FROM intents WHERE reference=?',ref)
   function owner(ref, account) {
@@ -241,7 +246,7 @@ export function commercial({ path = ':memory:', clock } = {}) {
     return {...access(token,true),result}
   }
   return {
-    login,logout,activate,access,selectBasic,createIntent,simulate,publicKey,close:()=>db.close(),
+    challenge,login,logout,activate,access,selectBasic,createIntent,simulate,publicKey,close:()=>db.close(),
     // Apenas testes em processo podem manipular o provedor e eventos, sem rota HTTP correspondente.
     testing:{fixtures,reconcile,order}
   }

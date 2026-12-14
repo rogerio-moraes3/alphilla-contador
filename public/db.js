@@ -45,7 +45,14 @@ function preferences(prefs) {
   check(theme === 'light' || theme === 'dark', 'Tema inválido.')
   check(typeof values === 'boolean' && Array.isArray(hidden)
     && hidden.every(p => PLATFORMS.includes(p)) && new Set(hidden).size === hidden.length)
-  return { values, hidden: [...hidden], theme, ...goalFields(prefs) }
+  const result = { values, hidden: [...hidden], theme, ...goalFields(prefs) }
+  if (prefs.schedule !== undefined) {
+    const {enabled, start, end} = prefs.schedule
+    const valid = t => typeof t === 'string' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t)
+    check(typeof enabled === 'boolean' && valid(start) && valid(end) && start !== end,'Confira os horários da jornada.')
+    result.schedule = {enabled,start,end}
+  }
+  return result
 }
 function validateEntry({ id, type, platform, amount, description, date, time, created }) {
   check(typeof id === 'string' && /^[\w-]{1,128}$/.test(id) && integer(created, 0, LAST_MS))
@@ -143,7 +150,7 @@ export async function init() {
 }
 export const getPrefs = () => run(['settings'], false, ({ settings }) => prefsOf(settings))
 export function savePrefs(patch) {
-  if (['goalType','rides','revenue'].some(key => key in patch)) requireWrite()
+  if (['goalType','rides','revenue','schedule'].some(key => key in patch)) requireWrite()
   const date = localDate()
   return run(['settings', 'goals'], true, async ({ settings, goals }) => {
     const old = await prefsOf(settings)
@@ -187,12 +194,13 @@ async function reserve(settings, n) {
   settings.put(first + n - 1, 'last')
   return first
 }
-export function putEntry(input) {
+export function putEntry(input, expected) {
   requireWrite()
   const now = new Date()
   return run(ALL, true, async stores => {
     const { entries, settings } = stores
     const previous = input.id ? await read(entries.get(input.id)) : null
+    if (expected) check(JSON.stringify(previous) === JSON.stringify(expected), 'Registro alterado. Volte e confira antes de editar.')
     check(!input.id || previous, 'Lançamento já removido. Atualize a consulta.')
     const row = {
       platform: '', description: '', amount: null, date: localDate(now), time: localTime(now),
@@ -207,9 +215,13 @@ export function putEntry(input) {
     return entry
   })
 }
-export function removeEntry(id) {
+export function removeEntry(id, expected) {
   requireWrite()
-  return run(['entries'], true, ({ entries }) => read(entries.delete(id)))
+  return run(['entries'], true, async ({ entries }) => {
+    if (expected) check(JSON.stringify(await read(entries.get(id))) === JSON.stringify(expected),
+      'Registro alterado. Volte e confira antes de excluir.')
+    await read(entries.delete(id))
+  })
 }
 function platformRange(date, platform) {
   check(PLATFORMS.includes(platform) && validDate(date))
@@ -404,4 +416,15 @@ export function toCSV({ entries, goals }) {
       goal?.goalType === 'revenue' ? decimal(goal.revenue) : '', quoted(e.id)].join(';'))
   }
   return '\uFEFF' + lines.join('\r\n') + '\r\n'
+}
+
+// Leitura em blocos no Worker de recordes. Não guarda descrições no resumo.
+export async function scanRides(before,visit) {
+  let cursor
+  do {
+    const block=await run(['entries'],false,({entries})=>
+      read(entries.getAll(cursor ? IDBKeyRange.lowerBound(cursor,true) : undefined,512)))
+    for (const row of block) if(row.date < before) visit(row)
+    cursor=block.length===512 ? block[511].id : null
+  } while(cursor)
 }

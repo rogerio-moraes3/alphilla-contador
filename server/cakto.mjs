@@ -1,0 +1,68 @@
+// Adaptador inativo. A verificação nunca concede licença por si só.
+// https://docs.cakto.com.br/conceitos/webhooks
+import {createHmac,timingSafeEqual,createHash} from 'node:crypto'
+import {ROUTES} from '../public/plans.js'
+
+export function checkoutConfig(env) {
+  const missing=['CAKTO_CLIENT_ID','CAKTO_CLIENT_SECRET','CAKTO_WEBHOOK_SECRET','CAKTO_MERCHANT_ID']
+    .filter(k=>!env[k]?.trim())
+  const offers=new Set()
+  for(const key of Object.keys(ROUTES)){
+    const prefix='CAKTO_'+key+'_'
+    for(const k of ['PRODUCT_ID','OFFER_ID','CHECKOUT_URL'])if(!env[prefix+k]?.trim())missing.push(prefix+k)
+    const id=env[prefix+'OFFER_ID'], url=env[prefix+'CHECKOUT_URL']
+    if(id && offers.has(id)) throw Error('Oferta repetida')
+    offers.add(id)
+    if(url&&new URL(url).protocol!=='https:')throw Error('Checkout sem HTTPS')
+  }
+  return {missing,enabled:false}
+}
+
+export function verifyDelivery(bytes,headers,secret,now=Date.now()) {
+  const ts=headers['x-cakto-timestamp'], signature=headers['x-cakto-signature']
+  const reject=()=>{throw Error('Aviso inválido')}
+  if(!Buffer.isBuffer(bytes)||bytes.length>262144||!secret||!/^\d{10}$/.test(ts)||
+     Math.abs(now/1000-Number(ts))>300||!/^v1=[a-f0-9]{64}$/i.test(signature))reject()
+  const digest=createHmac('sha256',secret).update(ts+'.').update(bytes).digest()
+  if(!timingSafeEqual(digest,Buffer.from(signature.slice(3),'hex')))reject()
+  const payload=JSON.parse(bytes.toString('utf8'))
+  const supplied=Buffer.from(typeof payload.secret==='string'?payload.secret:'')
+  const local=Buffer.from(secret)
+  if(local.length!==supplied.length||!timingSafeEqual(local,supplied))reject()
+  const {event,data}=payload
+  if(!['purchase_approved','purchase_refused','refund','chargeback','pix_gerado','pix_expirado','refund_requested'].includes(event)
+     || typeof data?.id!=='string'||!/^[\w-]{1,100}$/.test(data.id))reject()
+  // Apenas a referência para consulta. Não registrar o corpo, e-mail ou segredo.
+  return {orderId:data.id,event,key:createHash('sha256').update(bytes).digest('hex')}
+}
+
+// API somente leitura. Exige token do servidor e prova independente de associação.
+// Não registra corpo ou comprador. O consumidor deve persistir e reconciliar a decisão.
+export async function inspectOrder(delivery, intent, {token,env,resolveBinding,transport=fetch}) {
+  const id=delivery.orderId
+  const route=intent.route
+  const review={state:'review'}
+  if(!token||!Object.hasOwn(ROUTES,route)||!intent.account||!intent.reference||
+     !/^[\w-]{1,100}$/.test(id)||!env.CAKTO_MERCHANT_ID||!resolveBinding)return review
+  const res=await transport('https://api.cakto.com.br/public_api/orders/'+id+'/',{
+    headers:{Authorization:'Bearer '+token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)})
+  if(!res.ok)throw Error('Pedido indisponível. Reconciliar novamente.')
+  const order=await res.json()
+  const prefix='CAKTO_'+route+'_'
+  const product=env[prefix+'PRODUCT_ID'], offer=env[prefix+'OFFER_ID']
+  if(!product||!offer||order.id!==id||order.currency!=='BRL'||order.type!=='unique'||
+     order.product?.id!==product||order.offer_type!=='main'||Number(order.discount)!==0||
+     !/^\d+(\.\d{1,2})?$/.test(String(order.baseAmount))||
+     Math.round(Number(order.baseAmount)*100)!==ROUTES[route])return review
+  const proof=await resolveBinding(order)
+  if(!proof||proof.merchant!==env.CAKTO_MERCHANT_ID||proof.account!==intent.account||
+    proof.reference!==intent.reference||proof.offer!==offer||proof.orderId!==id)return review
+  const state=({paid:'approved',refunded:'refunded',chargedback:'chargeback',prechargeback:'chargeback',
+    refused:'failed',blocked:'failed',waiting_payment:'pending',processing:'pending'})[order.status]
+  if(!state||typeof state!=='string')return review
+  const paid=Date.parse(order.paidAt)
+  if(state==='approved' && (!Number.isFinite(paid)||!Number.isFinite(intent.created)||
+    !Number.isFinite(intent.expires)||paid<intent.created||paid>=intent.expires||
+    (route==='BASIC_TO_PREMIUM'&&(!intent.base_ref||proof.activeBasic!==intent.base_ref))))return review
+  return {orderId:id,reference:intent.reference,state,paidAt:Number.isFinite(paid)?paid:null}
+}

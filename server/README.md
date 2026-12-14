@@ -1,3 +1,11 @@
+## Complemento V3 · laboratório local
+
+O cliente conta com recordes e compartilhamento offline no Premium e no teste ativo. Desafios usam POST /api/challenge com sessão, consulta explícita e grupos por convite. Prazos pelo calendário de Brasília. O participante confirma o total manual, limitado à meta. Não há envio de extrato. Convites de homologação valem no servidor local. Para uso externo são necessários domínio HTTPS, identidade real, limitação de requisições, regras de retenção e gestão de convites. Seleção de conta fictícia não protege identidade. Operações em um perfil compartilham os registros locais.
+
+`cakto.mjs` é um adaptador inativo. Verifica [assinatura, segredo e prazo do evento](https://docs.cakto.com.br/conceitos/webhooks), calcula chave de repetição e prepara [consulta de pedido](https://docs.cakto.com.br/api-reference/orders/retrieve). Falta um resolvedor confiável da associação entre conta, loja, oferta, seleção, referência opaca e pedido. Não conceder acesso sem essa associação. Não tratar Pix expirado como prova definitiva de falha. Antes de qualquer ativação conectar autenticação do servidor, persistir eventos, reconciliar repetições e estados tardios e integrar o resultado à licença. O laboratório usa exclusivamente o provedor fictício. A [documentação de ambientes](https://docs.cakto.com.br/conceitos/ambientes) separa o evento sintético de uma validação real.
+
+No cofre do servidor, prever CAKTO_CLIENT_ID, CAKTO_CLIENT_SECRET, CAKTO_WEBHOOK_SECRET e a identificação interna CAKTO_MERCHANT_ID. Para cada código BASIC_DIRECT, PREMIUM_DIRECT, PREMIUM_POPUP e BASIC_TO_PREMIUM, mapear CAKTO_<código>_PRODUCT_ID, _OFFER_ID e _CHECKOUT_URL. Confirmar os endereços HTTPS de retorno e webhook. Não versionar valores, tokens, registros financeiros ou dados de comprador.
+
 # Servidor local de testes do Alphilla Contador
 
 Esta parte do projeto demonstra as regras de autorização da versão em desenvolvimento. Use apenas contas, compras e lançamentos fictícios. O simulador não possui conector de pagamentos nem envia códigos por e-mail. Nenhum pedido de teste tem valor comercial.

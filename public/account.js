@@ -4,7 +4,7 @@ import { escapeHTML, money } from './ui.js'
 
 // Simulação local. Os preços do servidor são conferidos antes de exibir a intenção.
 // A autorização só muda pela resposta validada em lease.js.
-const prices = {BASIC_DIRECT:1990,PREMIUM_POPUP:2490,PREMIUM_DIRECT:2990,BASIC_TO_PREMIUM:1000}
+import { ROUTES as prices } from './plans.js'
 const plans = {BASIC_DIRECT:'Basic',PREMIUM_POPUP:'Premium',PREMIUM_DIRECT:'Premium',BASIC_TO_PREMIUM:'Upgrade para Premium'}
 const date = time => new Date(time).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',hour12:false})
 const button = (id,text,style='secondary') =>
@@ -48,15 +48,15 @@ export function openAccount(root,ctx) {
     if (info.state === 'PREMIUM_LIFETIME') return ''
     if (info.state === 'BASIC_LIFETIME') return panel(`<h3>Mudar de plano</h3>
       <p>Upgrade em pagamento único para quem possui Basic ativo.</p>
-      ${button('upgrade','Premium por R$ 10,00','primary')}`)
+      ${button('upgrade','Premium por ' + money(prices.BASIC_TO_PREMIUM),'primary')}`)
     if (selection) return panel(`<h3>Você escolheu Basic</h3>
-      <p>Quer trocar pelo Premium por R$ 24,90 no total? A oferta substitui o Basic.</p>
-      ${button('offer','Premium por R$ 24,90','primary')}
-      ${button('decline','Manter Basic por R$ 19,90')}
+      <p>Quer trocar pelo Premium por ${money(prices.PREMIUM_POPUP)} no total? A oferta substitui o Basic.</p><p>Inclui recordes, cartão de desempenho e desafios privados.</p>
+      ${button('offer','Premium por ' + money(prices.PREMIUM_POPUP),'primary')}
+      ${button('decline','Manter Basic por ' + money(prices.BASIC_DIRECT))}
       ${button('cancel','Voltar aos planos','')}`)
     return panel(`<h3>Simular compra única</h3><p>Planos vitalícios. Sem mensalidade.</p>
-      ${button('basic','Basic por R$ 19,90')}
-      ${button('premium','Premium por R$ 29,90')}`)
+      ${button('basic','Basic por ' + money(prices.BASIC_DIRECT))}
+      ${button('premium','Premium por ' + money(prices.PREMIUM_DIRECT))}`)
   }
   function simulation() {
     const approved = payment === 'approved'

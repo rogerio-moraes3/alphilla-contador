@@ -84,7 +84,7 @@ def run():
             print('OK  43.800 registros anteriores, 40 novas corridas offline com autorização, leitura na expiração',result['taps_ms'])
             out=Path('evidence')
             out.mkdir(exist_ok=True)
-            (out/'licensed.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+            (out/'licensed-v3.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
         browser.close()
 if __name__=='__main__':
     run()

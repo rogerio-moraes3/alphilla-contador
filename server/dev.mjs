@@ -38,7 +38,8 @@ async function requestAPI(req,res,service,path) {
   requireThat(req.headers.origin === 'http://' + req.headers.host,'Origem inválida.',403)
   const allowed = new Map([
     ['/api/login',['account']], ['/api/logout',[]], ['/api/restore',[]],
-    ['/api/trial',[]], ['/api/basic',[]], ['/api/intent',['route','selection']],
+    ['/api/trial',[]], ['/api/basic',[]], ['/api/challenge',['action','id','nickname','metric','goal','first','last','score']],
+    ['/api/intent',['route','selection']],
     ['/api/simulate',['reference','status']]
   ])
   const permitted = allowed.get(path)
@@ -60,6 +61,7 @@ async function requestAPI(req,res,service,path) {
     case '/api/restore': return json(res,service.access(token,true))
     case '/api/trial': return json(res,service.activate(token))
     case '/api/basic': return json(res,service.selectBasic(token))
+    case '/api/challenge': return json(res,service.challenge(token,data))
     case '/api/intent': return json(res,service.createIntent(token,data.route,data.selection))
     case '/api/simulate': return json(res,service.simulate(token,data.reference,data.status))
   }
