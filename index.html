@@ -19,9 +19,11 @@
 <body>
   <main id="home" inert>
     <header class="brand">
-      <img src="./car.svg" width="48" height="38" alt="">
+      <svg class="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 15v-3l2-3 2-5h10l2 5 2 3v6H3zM5 9h14M5 9 2.7 7.6M19 9l2.3-1.4M6 13h2m8 0h2M5 18v2m14-2v2"/>
+      </svg>
       <div>
-        <h1>Alphilla <span>Contador</span></h1>
+        <h1>Alphilla<br>Contador</h1>
         <p id="date"></p>
       </div>
       <button id="settings" aria-label="Configurações"></button>
@@ -50,15 +52,13 @@
         <button class="secondary" id="no-value" type="button">Registrar sem valor</button>
         <button id="cancel-ride" type="button">Cancelar</button>
       </form>
-      <article id="goal" class="panel">
-        <div class="goal-label"><span id="target-icon"></span><h2 id="goal-label"></h2><span id="rides-today"></span></div>
-        <div class="goal-data">
-          <div class="figure"><strong id="current"></strong> <span class="slash">/</span> <span id="target"></span></div>
-          <strong id="percentage"></strong>
-        </div>
-        <div class="goal-bottom"><span id="remaining"></span><span id="goal-caption">da meta diária</span></div>
+      <article id="goal">
+        <div class="goal-label"><h2 id="goal-label"></h2><span id="rides-today"></span></div>
+        <div class="figure"><strong id="current"></strong> / <span id="target"></span></div>
         <progress aria-label="Progresso da meta diária" id="bar" max="100" value="0"></progress>
-        <small id="warning" hidden>Corridas sem valor não avançam a meta em reais.</small>
+        <p><span id="percentage"></span> da meta diária</p>
+        <span id="remaining"></span>
+        <small id="warning" hidden>Corridas sem valor não contam na meta em reais.</small>
       </article>
     </section>
     <section id="expense" aria-label="Despesas" hidden>
@@ -72,13 +72,13 @@
         </label>
         <button class="primary" id="save-expense">Salvar despesa</button>
       </form>
-      <article id="expense-summary" class="panel">
+      <article id="expense-summary">
         <h2>Total de despesas hoje</h2>
         <strong id="spent" class="negative"></strong>
         <span id="expense-count" class="muted"></span>
       </article>
     </section>
-    <footer id="summary" class="panel" aria-label="Resumo financeiro">
+    <footer id="summary" aria-label="Resumo financeiro">
       <div><span>Receitas</span><strong class="positive" id="total-income"></strong></div>
       <div><span>Despesas</span><strong class="negative" id="total-expense"></strong></div>
       <div><span>Saldo</span><strong id="balance"></strong></div>
