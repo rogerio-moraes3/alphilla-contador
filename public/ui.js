@@ -13,10 +13,7 @@ const entities = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 export const escapeHTML = str => String(str).replace(/[&<>"']/g, c => entities[c])
 export const $ = id => document.getElementById(id)
 const shapes = {
-  gear:'<path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2.8 3-1.4 2.3.8 2 2.1.6v3.7l-2.4.6-.9 2 1.2 2.1-2.9 2.7-2.1-1.3-2 .7-.6 2.2h-4l-.6-2.5-2-.9-2.3 1.3-2.8-2.9 1.3-2.2-.8-2L.3 15v-3.8l2.4-.7.9-2L2.4 6.4l2.9-2.7L7.5 5l2-.8Z" transform="translate(2 .5) scale(.85)"/><circle cx="12" cy="12" r="3.6"/>',
-  up:'<path d="M4 17l6-6 4 4 7-8m-7 0h7v7"/>',
-  down:'<path d="M4 7l6 6 4-4 7 8m-7 0h7v-7"/>',
-  wallet:'<path d="M20 8H5a2 2 0 0 1-.5-4L17 2v6M3 6v13a2 2 0 0 0 2 2h15v-5m0-8v4m1 0h-5a2 2 0 0 0 0 4h5Z"/>',
+  gear:'<path d="M9.8 2.5h4.4l.8 2.4 2.3 1.3 2.5-.4 2.1 3.8-1.7 1.9v2.3l1.3 1.7-2.1 3.5-2.4-.5-2.1 1.2-.8 2.2H9.9l-.8-2.2L7 18.5l-2.4.5-2.1-3.5 1.3-1.7v-2.3L2.1 9.6l2.1-3.8 2.5.4L9 4.9z"/><circle cx="12" cy="12" r="3"/>',
   goals:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
   history:'<path d="M3 11a9 9 0 1 1 2.5 7.5M3 5.5V11h5.5M12 7v5l3 2"/>',
   editor:'<path d="M4 16 17 3a2 2 0 0 1 3 3L7 19l-4 1zm10-10 4 4M12 21h9"/>',
@@ -24,7 +21,6 @@ const shapes = {
   backup:'<path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/>',
   back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
   next:'<path d="m10 6 6 6-6 6"/>',
-  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
   plus:'<path d="M4 12h16M12 4v16"/>',minus:'<path d="M4 12h16"/>'
 }
 export function icon(name) {

@@ -1,5 +1,7 @@
 # Alphilla Contador
 
+**[Abrir e instalar o Alphilla Contador](https://rogerio-moraes3.github.io/alphilla-contador/)**
+
 PWA em português para registrar corridas, despesas e metas diárias. Funciona com HTML, CSS e módulos de JavaScript nativos. Não usa conta, servidor de dados, fontes remotas ou rastreadores.
 
 ## Instalação no Android

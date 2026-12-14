@@ -25,13 +25,6 @@ function report(error) {
 function prepare() {
   $('settings').innerHTML = icon('gear')
   $('back').innerHTML = icon('back')
-  $('target-icon').innerHTML = icon('goals')
-  $('income-tab').insertAdjacentHTML('afterbegin', icon('up'))
-  $('expense-tab').insertAdjacentHTML('afterbegin', icon('down'))
-  document.querySelectorAll('#summary span').forEach((item,i) => {
-    item.insertAdjacentHTML('afterbegin', icon(['up','down','wallet'][i]))
-    item.firstElementChild.classList.add(['positive','negative','lime'][i])
-  })
   for (const [i,name] of PLATFORMS.entries()) {
     const card = document.createElement('article')
     card.className = 'platform panel'
@@ -48,7 +41,7 @@ function render({ entries, goal }, date) {
   displayedDate = date
   currentGoal = goal
   const dow = weekday.format(new Date(date + 'T12:00:00'))
-  $('date').textContent = brDate(date) + ' — ' + dow[0].toUpperCase() + dow.slice(1)
+  $('date').textContent = brDate(date) + ' · ' + dow[0].toUpperCase() + dow.slice(1)
   const totals = Object.fromEntries(PLATFORMS.map(p => [p,{count:0, amount:0}]))
   let count = 0, income = 0, spent = 0, expenses = 0
   for (const e of entries) {
@@ -91,7 +84,6 @@ function render({ entries, goal }, date) {
   $('percentage').textContent = percent.format(n < target ? Math.min(rate,99.9) : rate) + '%'
   $('bar').value = Math.min(100,rate)
   $('remaining').classList.toggle('achieved',n >= target)
-  $('goal-caption').hidden = n >= target
   if (n >= target) {
     $('remaining').textContent = 'META DIÁRIA ATINGIDA!'
   } else {
