@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#121212">
+  <meta name="description" content="Registre corridas e despesas, confira o saldo e acompanhe sua meta diária. Funciona offline.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Alphilla Contador</title>
+  <link rel="icon" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./history.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main id="home" inert>
+    <header class="brand">
+      <img src="./car.svg" width="48" height="38" alt="">
+      <div>
+        <h1>Alphilla <span>Contador</span></h1>
+        <p id="date"></p>
+      </div>
+      <button id="settings" aria-label="Configurações"></button>
+    </header>
+    <nav class="tabs" aria-label="Lançamentos">
+      <button id="income-tab" aria-controls="income" aria-pressed="true">Receitas</button>
+      <button id="expense-tab" aria-controls="expense" aria-pressed="false">Despesas</button>
+    </nav>
+    <section id="income" aria-label="Receitas">
+      <div id="register">
+        <div class="switch">
+          <span>Registrar valores</span>
+          <div role="group" aria-label="Registrar valores">
+            <button data-values="false" aria-pressed="true">Não</button>
+            <button data-values="true" aria-pressed="false">Sim</button>
+          </div>
+        </div>
+        <div id="cards"></div>
+      </div>
+      <form class="panel entry" id="ride" hidden autocomplete="off">
+        <h2>Nova corrida <span class="muted">—</span> <span id="platform"></span></h2>
+        <label>Valor da corrida (R$)
+          <span class="money-field">R$<input id="ride-amount" type="text" inputmode="decimal" placeholder="0,00" required maxlength="16" enterkeyhint="done"></span>
+        </label>
+        <button class="primary" id="save-ride">Salvar corrida</button>
+        <button class="secondary" id="no-value" type="button">Registrar sem valor</button>
+        <button id="cancel-ride" type="button">Cancelar</button>
+      </form>
+      <article id="goal" class="panel">
+        <div class="goal-label"><span id="target-icon"></span><h2 id="goal-label"></h2><span id="rides-today"></span></div>
+        <div class="goal-data">
+          <div class="figure"><strong id="current"></strong> <span class="slash">/</span> <span id="target"></span></div>
+          <strong id="percentage"></strong>
+        </div>
+        <div class="goal-bottom"><span id="remaining"></span><span id="goal-caption">da meta diária</span></div>
+        <progress aria-label="Progresso da meta diária" id="bar" max="100" value="0"></progress>
+        <small id="warning" hidden>Corridas sem valor não avançam a meta em reais.</small>
+      </article>
+    </section>
+    <section id="expense" aria-label="Despesas" hidden>
+      <form id="spend" class="panel entry" autocomplete="off">
+        <h2>Registrar despesa</h2>
+        <label>Valor gasto (R$)
+          <span class="money-field">R$<input id="expense-amount" type="text" inputmode="decimal" placeholder="0,00" required maxlength="16" enterkeyhint="next"></span>
+        </label>
+        <label><span>Descrição <span class="muted">(opcional)</span></span>
+          <input id="description" maxlength="4096" placeholder="Ex. Combustível" enterkeyhint="done">
+        </label>
+        <button class="primary" id="save-expense">Salvar despesa</button>
+      </form>
+      <article id="expense-summary" class="panel">
+        <h2>Total de despesas hoje</h2>
+        <strong id="spent" class="negative"></strong>
+        <span id="expense-count" class="muted"></span>
+      </article>
+    </section>
+    <footer id="summary" class="panel" aria-label="Resumo financeiro">
+      <div><span>Receitas</span><strong class="positive" id="total-income"></strong></div>
+      <div><span>Despesas</span><strong class="negative" id="total-expense"></strong></div>
+      <div><span>Saldo</span><strong id="balance"></strong></div>
+    </footer>
+  </main>
+  <main id="admin" hidden>
+    <header><button id="back" aria-label="Voltar"></button><h1 id="page-title">Configurações</h1></header>
+    <div id="content"></div>
+  </main>
+  <dialog id="confirmation" aria-labelledby="confirm-title" aria-describedby="question">
+    <div class="stack">
+      <h2 id="confirm-title">Confirmar exclusão</h2>
+      <p id="question"></p>
+      <button class="secondary" id="safety-copy" hidden>Exportar backup atual</button>
+      <div class="pair">
+        <button class="secondary" id="confirm-no" autofocus>Cancelar</button>
+        <button class="danger" id="confirm-yes">Excluir</button>
+      </div>
+    </div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Ative o JavaScript para usar o Alphilla Contador.</noscript>
+</body>
+</html>
