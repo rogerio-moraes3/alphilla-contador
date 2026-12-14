@@ -1,4 +1,5 @@
 import { $, icon, brDate, parseMoney } from './ui.js'
+import { applyTheme } from './theme.js'
 import { PLATFORMS, localDate, day, getPrefs, savePrefs, backup, validateBackup, restore, toCSV } from './db.js'
 
 const sections = {
@@ -20,7 +21,15 @@ function menu() {
   nestedBack = null
   window.scrollTo(0,0)
   $('page-title').textContent = 'Configurações'
+  const theme = document.documentElement.dataset.theme
   $('content').innerHTML = `<div class="stack">
+    <div class="panel theme-picker" role="group" aria-labelledby="theme-label">
+      <h3 id="theme-label">Tema</h3>
+      <div>
+        <button data-theme-choice="light" aria-pressed="${theme === 'light'}">${icon('light')}Claro</button>
+        <button data-theme-choice="dark" aria-pressed="${theme === 'dark'}">${icon('dark')}Escuro</button>
+      </div>
+    </div>
     <nav class="panel menu">${Object.entries(sections).map(([key,name]) =>
       `<button data-section="${key}">${icon(key)}${name}${icon('next')}</button>`).join('')}</nav>
     <button id="install" class="primary" ${installPrompt ? '' : 'hidden'}>${icon('backup')} Instalar Alphilla Contador</button>
@@ -28,6 +37,15 @@ function menu() {
       <p>Seus dados ficam neste aparelho. Limpar os dados do navegador ou do aplicativo pode apagar seus registros. Faça backups regularmente.</p>
       <p id="offline" role="status"></p>
     </div></div>`
+  for (const button of document.querySelectorAll('[data-theme-choice]')) {
+    button.onclick = async () => {
+      try {
+        const prefs = await savePrefs({theme:button.dataset.themeChoice})
+        applyTheme(prefs.theme)
+        await context.changed()
+      } catch (error) { context.report(error) }
+    }
+  }
   for (const button of document.querySelectorAll('[data-section]')) {
     button.onclick = () => navigate(button.dataset.section).catch(context.report)
   }

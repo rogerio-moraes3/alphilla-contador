@@ -1,6 +1,7 @@
 import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs } from './db.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
 import { openSettings, goBack, closeSettings } from './settings.js'
+import { applyTheme } from './theme.js'
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache:'none' })
@@ -109,7 +110,10 @@ async function refresh(withPrefs = false) {
   const date = localDate()
   const [data, config] = await Promise.all([day(date), withPrefs ? getPrefs() : null])
   if (revision !== id) return
-  if (config) prefs = config
+  if (config) {
+    prefs = config
+    applyTheme(prefs.theme)
+  }
   render(data,date)
 }
 function changed() {
@@ -220,6 +224,7 @@ setInterval(() => { if (!document.hidden) checkDate() },1000)
 prepare()
 try {
   prefs = await init()
+  applyTheme(prefs.theme)
   await refresh()
   $('home').inert = false
 } catch (error) {

@@ -1,7 +1,7 @@
 // Todos os valores financeiros são centavos inteiros. null = valor não informado.
 export const PLATFORMS = Object.freeze(['99', 'inDrive', 'Uber', 'Particular'])
 export const defaults = Object.freeze({
-  values: false, hidden: Object.freeze([]), goalType: 'rides', rides: 40, revenue: 35000
+  values: false, hidden: Object.freeze([]), goalType: 'rides', rides: 40, revenue: 35000, theme: 'dark'
 })
 const NAME = 'alphilla-contador'
 const FORMAT = 1
@@ -34,10 +34,12 @@ function goalFields({ goalType, rides, revenue }) {
   return { goalType, rides, revenue }
 }
 function preferences(prefs) {
-  const { values, hidden } = prefs
+  // Instalações e backups anteriores à escolha de tema usam o visual original.
+  const { values, hidden, theme = defaults.theme } = prefs
+  check(theme === 'light' || theme === 'dark', 'Tema inválido.')
   check(typeof values === 'boolean' && Array.isArray(hidden)
     && hidden.every(p => PLATFORMS.includes(p)) && new Set(hidden).size === hidden.length)
-  return { values, hidden: [...hidden], ...goalFields(prefs) }
+  return { values, hidden: [...hidden], theme, ...goalFields(prefs) }
 }
 function validateEntry({ id, type, platform, amount, description, date, time, created }) {
   check(typeof id === 'string' && /^[\w-]{1,128}$/.test(id) && integer(created, 0, LAST_MS))
