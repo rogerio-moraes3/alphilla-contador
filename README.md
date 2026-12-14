@@ -10,6 +10,7 @@ Abra o aplicativo publicado no Chrome com acesso à internet. Na engrenagem, agu
 
 ## Uso diário
 
+- Em **Configurações → Tema**, toque em **Claro** ou **Escuro**. O tema muda na hora e fica salvo neste aparelho, inclusive offline. O tema padrão é o escuro.
 - Com o veículo parado, toque no **+** ao lado de 99, inDrive, Uber ou Particular. O **−** remove a corrida mais recente daquela plataforma no dia, incluindo seu valor se informado.
 - **Registrar valores** abre o teclado numérico para cada corrida. Informe, por exemplo, `12,50` para R$ 12,50. Uma corrida registrada sem valor fica fora do cálculo do ticket médio. Um valor explícito de R$ 0,00 é contabilizado.
 - Em **Despesas**, informe o valor e, se desejar, uma descrição. O saldo é a diferença entre as receitas e as despesas registradas. Gastos ou receitas que não foram lançados ficam fora desse cálculo.
@@ -38,6 +39,7 @@ node --test tests/history.test.mjs
 python tests/db.py
 python tests/history.py
 python tests/smoke.py
+python tests/theme.py
 ```
 
 Os testes usam perfis temporários e dados sintéticos. A tela móvel, o relógio, a alternância de foco e a área disponível com o teclado são simulados. O teste de instalação verifica os critérios do Chromium, o manifesto, os ícones e o cache offline. A instalação no Android físico depende do aparelho.
