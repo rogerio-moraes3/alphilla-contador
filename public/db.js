@@ -7,6 +7,12 @@ const NAME = 'alphilla-contador'
 const FORMAT = 1
 const LAST_MS = 253402300799999 // 31/12/9999, 23h59min59s999 UTC
 const ALL = ['entries', 'goals', 'settings']
+const ARCHIVE = [...ALL, 'shifts']
+let allowed = () => typeof document === 'undefined' || !document.querySelector('meta[name="alphilla-dev"]')
+export function setWritePolicy(checkAccess) { allowed = checkAccess }
+function requireWrite() {
+  check(allowed(), 'Somente leitura. Veja seu acesso em Configurações.')
+}
 const pad = n => String(n).padStart(2, '0')
 export function localDate(d = new Date()) {
   return [String(d.getFullYear()).padStart(4, '0'), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
@@ -59,7 +65,7 @@ function validateEntry({ id, type, platform, amount, description, date, time, cr
 let connection
 function open() {
   if (!connection) connection = new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 2)
+    const request = indexedDB.open(NAME, 3)
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result
       if (oldVersion < 1) {
@@ -72,6 +78,12 @@ function open() {
         const entries = request.transaction.objectStore('entries')
         entries.createIndex('platformDate', ['platform', 'date', 'time', 'created'])
         entries.createIndex('typeDate', ['type', 'date'])
+      }
+      if (oldVersion < 3) {
+        const shifts = db.createObjectStore('shifts', { keyPath:'id' })
+        shifts.createIndex('date', 'date')
+        shifts.createIndex('start', 'start', {unique:true})
+        shifts.createIndex('active', 'active', {unique:true})
       }
     }
     request.onerror = () => reject(request.error)
@@ -131,6 +143,7 @@ export async function init() {
 }
 export const getPrefs = () => run(['settings'], false, ({ settings }) => prefsOf(settings))
 export function savePrefs(patch) {
+  if (['goalType','rides','revenue'].some(key => key in patch)) requireWrite()
   const date = localDate()
   return run(['settings', 'goals'], true, async ({ settings, goals }) => {
     const old = await prefsOf(settings)
@@ -175,6 +188,7 @@ async function reserve(settings, n) {
   return first
 }
 export function putEntry(input) {
+  requireWrite()
   const now = new Date()
   return run(ALL, true, async stores => {
     const { entries, settings } = stores
@@ -194,6 +208,7 @@ export function putEntry(input) {
   })
 }
 export function removeEntry(id) {
+  requireWrite()
   return run(['entries'], true, ({ entries }) => read(entries.delete(id)))
 }
 function platformRange(date, platform) {
@@ -201,6 +216,7 @@ function platformRange(date, platform) {
   return IDBKeyRange.bound([platform, date], [platform, date, []])
 }
 export function undoRide(date, platform) {
+  requireWrite()
   const keyRange = platformRange(date, platform)
   return run(['entries'], true, async ({ entries }) => {
     const cursor = await read(entries.index('platformDate').openCursor(keyRange, 'prev'))
@@ -210,6 +226,7 @@ export function undoRide(date, platform) {
   })
 }
 export function setCount(date, platform, count, expectedIds) {
+  requireWrite()
   const keyRange = platformRange(date, platform)
   check(integer(count, 0, 9999), 'Informe uma quantidade de 0 a 9.999.')
   const time = localTime()
@@ -236,11 +253,53 @@ export function setCount(date, platform, count, expectedIds) {
   })
 }
 
+function validateShift({id,date,start,end}) {
+  check(typeof id === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))
+  check(validDate(date) && integer(start,0,LAST_MS) && (end === null || integer(end,start,LAST_MS)))
+  return {id,date,start,end,...(end === null ? {active:1} : {})}
+}
+export function recentShifts() {
+  return run(['shifts'],false,async ({shifts}) => {
+    const rows = []
+    await new Promise((resolve,reject) => {
+      const request = shifts.index('start').openCursor(null,'prev')
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor || rows.length >= 30) return resolve()
+        rows.push(cursor.value)
+        cursor.continue()
+      }
+    })
+    return rows
+  })
+}
+export function changeShift(activeId) {
+  requireWrite()
+  const now = Date.now()
+  return run(['shifts'],true,async ({shifts}) => {
+    const active = await read(shifts.index('active').get(1))
+    check(active?.id === activeId, 'A jornada mudou em outra janela. Confira o horário.')
+    if (active) {
+      check(now >= active.start, 'Confira o relógio do aparelho antes de encerrar.')
+      shifts.put(validateShift({...active,end:now}))
+    } else {
+      const last = (await read(shifts.index('start').openCursor(null,'prev')))?.value
+      check(!last || (now > last.start && now >= last.end), 'Confira a hora da última jornada.')
+      shifts.add(validateShift({id:crypto.randomUUID(),date:localDate(new Date(now)),start:now,end:null}))
+    }
+  })
+}
+async function archive(stores,keyRange) {
+  const [prefs, shifts, data] = await Promise.all([prefsOf(stores.settings),
+    read(stores.shifts.index('date').getAll(keyRange)), select(stores,keyRange)])
+  return {prefs,shifts,...data}
+}
 export function backup(start = null, end = null) {
   const keyRange = start === null && end === null ? undefined : bounds(start, end)
-  return run(ALL, false, async stores => ({
+  return run(ARCHIVE, false, async stores => ({
     app: NAME, version: FORMAT, exportedAt: new Date().toISOString(), start, end,
-    prefs: await prefsOf(stores.settings), ...await select(stores, keyRange)
+    ...await archive(stores,keyRange)
   }))
 }
 export function validateBackup(obj) {
@@ -266,14 +325,47 @@ export function validateBackup(obj) {
       ids.add(entry.id)
       return entry
     })
-    return { app: NAME, version: FORMAT, exportedAt, start, end, entries, goals, prefs: preferences(obj.prefs) }
+    const result = { app: NAME, version: FORMAT, exportedAt, start, end, entries, goals, prefs: preferences(obj.prefs) }
+    if ('shifts' in obj) {
+      check(Array.isArray(obj.shifts))
+      result.shifts = obj.shifts.map(validateShift)
+      for (const shift of result.shifts) {
+        check(inside(shift.date) && !ids.has(shift.id))
+        ids.add(shift.id)
+      }
+      validateTimeline(result.shifts)
+    }
+    return result
   } catch {
     throw new Error('Backup inválido, incompatível ou com registros duplicados. Nada foi alterado.')
   }
 }
-export function restore(obj) {
-  const { start, end, entries, goals, prefs } = validateBackup(obj)
-  return run(ALL, true, async stores => {
+function validateTimeline(rows) {
+  const sorted = [...rows].sort((a,b) => a.start-b.start)
+  for (let i=1; i<sorted.length; i++) {
+    const prev = sorted[i-1]
+    check(prev.end !== null && prev.end <= sorted[i].start && prev.start < sorted[i].start, 'Conflito entre jornadas.')
+  }
+}
+export function restore(obj, expected) {
+  const { start, end, entries, goals, prefs, shifts } = validateBackup(obj)
+  return run(ARCHIVE, true, async stores => {
+    if (expected) {
+      const current = await archive(stores)
+      for (const key of ['entries','prefs','goals','shifts']) {
+        check(JSON.stringify(current[key]) === JSON.stringify(expected[key]), 'Os dados mudaram. Confira o arquivo e tente novamente.')
+      }
+    }
+    // Arquivos antigos não contêm jornadas. Mantemos as atuais nesse caso.
+    if (shifts) {
+      if (start === null) stores.shifts.clear()
+      else {
+        const ids = await read(stores.shifts.index('date').getAllKeys(bounds(start,end)))
+        for (const id of ids) stores.shifts.delete(id)
+        validateTimeline([...await read(stores.shifts.getAll()),...shifts])
+      }
+      for (const row of shifts) stores.shifts.add(row)
+    }
     if (start === null) {
       stores.entries.clear()
       stores.goals.clear()

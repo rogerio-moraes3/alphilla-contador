@@ -178,10 +178,10 @@ const actions = `<div class="pair"><button type="button" class="primary" data-ac
   <button type="button" class="secondary" data-action="expense">+ Despesa</button></div>
   <button type="button" class="secondary" data-action="count">Corrigir quantidade de corridas</button>`
 
-export function openHistory(root, ctx) { return mount(root, ctx, false) }
+export function openHistory(root, ctx, kind = '') { return mount(root, ctx, false, kind) }
 export function openEditor(root, ctx) { return mount(root, ctx, true) }
 
-function mount(root, ctx, editing) {
+function mount(root, ctx, editing, kind = '') {
   const view = document.createElement('div')
   view.className = 'hist stack'
   view.innerHTML = `<form class="panel stack" autocomplete="off">
@@ -194,6 +194,12 @@ function mount(root, ctx, editing) {
   const form = view.querySelector('form'), fields = view.querySelector('[data-fields]')
   const results = view.querySelector('[data-results]'), list = view.querySelector('[data-list]')
   const controls = form.elements
+  if (kind) {
+    controls.kind.value = kind
+    controls.kind.disabled = true
+    if (kind === 'ride') controls.query.closest('label').hidden = true
+    else controls.platform.closest('label').hidden = true
+  }
   const page = { index: 0 }
   let anchor = localDate(), end = anchor, period = 'day'
   let bounds, data, request = 0
@@ -210,7 +216,15 @@ function mount(root, ctx, editing) {
     const filtered = !!(type || platform || search)
     form.querySelector('summary').textContent = filtered ? 'Filtros ativos · editar' : 'Filtros e pesquisa'
     const stats = summarize(data, { type, platform, search })
-    results.innerHTML = report(stats, ...bounds, data.goals, filtered)
+    if (kind) {
+      const rides = kind === 'ride'
+      const total = rides ? stats.all.revenue : stats.all.expenses
+      results.innerHTML = `<section class="panel stack">
+        <h3>${brDate(bounds[0])}${bounds[0] === bounds[1] ? '' : ' a ' + brDate(bounds[1])}</h3>
+        ${metric(rides ? 'Receitas' : 'Despesas',money(total),rides ? 'positive' : 'negative')}
+        ${rides ? metric('Corridas', stats.all.rides) + metric('Sem valor informado', stats.missing) : metric('Gastos', stats.rows.length)}
+      </section>`
+    } else results.innerHTML = report(stats, ...bounds, data.goals, filtered)
     renderList(list, stats.rows, edit, page)
   }
   async function refresh(newDate) {
@@ -292,7 +306,8 @@ function mount(root, ctx, editing) {
       return refresh()
     }
     if (action === 'clear') {
-      controls.kind.value = controls.platform.value = controls.query.value = ''
+      controls.kind.value = kind
+      controls.platform.value = controls.query.value = ''
       page.index = 0
       return draw()
     }
@@ -303,6 +318,9 @@ function mount(root, ctx, editing) {
     if (action === 'ride' || action === 'expense') edit({ type: action, date: anchor, time: localTime() })
   }
   showFields()
+  if (kind) {
+    ctx.onRefresh(() => { if (view.isConnected) return refresh() })
+  }
   return refresh()
 }
 

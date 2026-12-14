@@ -29,6 +29,8 @@ MOBILE = dict(
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    timeout = 15
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript",
                       ".webmanifest": "application/manifest+json"}
 
@@ -59,7 +61,10 @@ class Handler(SimpleHTTPRequestHandler):
 @contextmanager
 def server():
     handler = partial(Handler, directory=str(PUBLIC))
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as host:
+    # O pré-cache simultâneo pode ultrapassar a fila padrão no Windows.
+    class TestServer(ThreadingHTTPServer):
+        request_queue_size = 128
+    with TestServer(("127.0.0.1", 0), handler) as host:
         host.upgrade = False
         threading.Thread(target=host.serve_forever, daemon=True).start()
         try:

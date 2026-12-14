@@ -207,7 +207,8 @@ progress::-moz-progress-bar {background:var(--lime)}
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;
   padding-top:calc(7px + var(--space));border-top:1px solid var(--divider);
 }
-#summary>div {display:grid;align-content:start;gap:6px;min-width:0;padding:0 2px}
+#summary>* {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:6px;min-width:0;padding:0 2px;font-weight:400}
+#summary button span {text-decoration:underline;text-underline-offset:3px}
 #summary span {color:var(--muted);line-height:20px}
 #summary strong {font-size:clamp(16px,4.7vw,19px);font-weight:600;line-height:22px;letter-spacing:-.25px;overflow-wrap:anywhere}
 #summary strong.long {font-size:clamp(13px,3.8vw,17px)}
@@ -266,7 +267,7 @@ dialog::backdrop {background:#000b}
   #goal:has(#warning:not([hidden])) #remaining:before {content:"· ";color:var(--muted)}
   #goal:has(#warning:not([hidden])) {line-height:17px}
   #goal:has(#warning:not([hidden])) .achieved {letter-spacing:-.4px}
-  #summary>div {gap:2px}
+  #summary>* {gap:2px}
   .entry {gap:6px;padding-block:9px}
   .entry label {gap:4px}
   #warning {font-size:11px}

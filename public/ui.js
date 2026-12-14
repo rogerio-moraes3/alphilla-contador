@@ -13,6 +13,8 @@ const entities = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 export const escapeHTML = str => String(str).replace(/[&<>"']/g, c => entities[c])
 export const $ = id => document.getElementById(id)
 const shapes = {
+  shifts:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+  account:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
   light:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   dark:'<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>',
   gear:'<path d="M9.8 2.5h4.4l.8 2.4 2.3 1.3 2.5-.4 2.1 3.8-1.7 1.9v2.3l1.3 1.7-2.1 3.5-2.4-.5-2.1 1.2-.8 2.2H9.9l-.8-2.2L7 18.5l-2.4.5-2.1-3.5 1.3-1.7v-2.3L2.1 9.6l2.1-3.8 2.5.4L9 4.9z"/><circle cx="12" cy="12" r="3"/>',

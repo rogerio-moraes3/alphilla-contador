@@ -1,22 +1,20 @@
-import { $, icon, brDate, parseMoney } from './ui.js'
+import { enabled, statusLabel } from './access.js'
+import { $, icon, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
-import { PLATFORMS, localDate, day, getPrefs, savePrefs, backup, validateBackup, restore, toCSV } from './db.js'
+import { PLATFORMS, localDate, day, getPrefs, savePrefs } from './db.js'
 
 const sections = {
-  goals:'Meta diária', history:'Histórico e pesquisa', editor:'Editar lançamentos',
+  ...(enabled ? {account:'Acesso e planos'} : {}),
+  shifts:'Jornada', goals:'Meta diária', history:'Histórico e pesquisa', editor:'Editar lançamentos',
   platforms:'Plataformas e filtros', backup:'Backup e exportação'
 }
-let context, section, nestedBack, installPrompt, busy = false
-window.addEventListener('beforeinstallprompt', event => {
-  event.preventDefault()
-  installPrompt = event
-  if ($('install')) $('install').hidden = false
+let direct = '', onRefresh
+window.addEventListener('accesschange', () => {
+  if ($('access-status')) $('access-status').textContent = statusLabel()
 })
-window.addEventListener('appinstalled', () => {
-  installPrompt = null
-  if ($('install')) $('install').hidden = true
-})
+let context, section, nestedBack, busy = false
 function menu() {
+  onRefresh = null
   section = null
   nestedBack = null
   window.scrollTo(0,0)
@@ -30,12 +28,13 @@ function menu() {
         <button data-theme-choice="dark" aria-pressed="${theme === 'dark'}">${icon('dark')}Escuro</button>
       </div>
     </div>
+    ${enabled ? '<p class="muted" id="access-status"></p>' : ''}
     <nav class="panel menu">${Object.entries(sections).map(([key,name]) =>
       `<button data-section="${key}">${icon(key)}${name}${icon('next')}</button>`).join('')}</nav>
-    <button id="install" class="primary" ${installPrompt ? '' : 'hidden'}>${icon('backup')} Instalar Alphilla Contador</button>
+    <button id="install" class="primary" ${context.install.prompt ? '' : 'hidden'}>${icon('backup')} Instalar Alphilla Contador</button>
     <div class="notice">
       <p>Seus dados ficam neste aparelho. Limpar os dados do navegador ou do aplicativo pode apagar seus registros. Faça backups regularmente.</p>
-      <p id="offline" role="status"></p>
+      <p id="reminder" hidden></p><p id="offline" role="status"></p>
     </div></div>`
   for (const button of document.querySelectorAll('[data-theme-choice]')) {
     button.onclick = async () => {
@@ -50,11 +49,17 @@ function menu() {
     button.onclick = () => navigate(button.dataset.section).catch(context.report)
   }
   $('install').onclick = async event => {
-    if (!installPrompt) return
+    const offer = context.install.prompt
+    if (!offer) return
     event.currentTarget.hidden = true
-    await installPrompt.prompt()
-    installPrompt = null
+    context.install.prompt = null
+    await offer.prompt()
   }
+  if (enabled) $('access-status').textContent = statusLabel()
+  const reminder = $('reminder')
+  import('./backup.js').then(m => m.reminderText()).then(text => {
+    if (text) { reminder.textContent = text; reminder.hidden = false }
+  }).catch(console.warn)
   const note = $('offline')
   note.textContent = 'Preparando o acesso offline…'
   if ('serviceWorker' in navigator) {
@@ -64,13 +69,19 @@ function menu() {
     })
   } else note.textContent = 'Este navegador não oferece acesso offline.'
 }
-export function openSettings(ctx) {
+export function refreshReport() { if (direct && !document.hidden) onRefresh?.() }
+export function openSettings(ctx, kind) {
+  direct = kind
   context = ctx
   $('admin').hidden = false
   $('home').hidden = true
-  menu()
+  if (direct) navigate('history').catch(context.report)
+  else menu()
 }
 export function closeSettings() {
+  direct = ''
+  section = null
+  nestedBack = onRefresh = null
   $('content').replaceChildren()
   $('admin').hidden = true
   $('home').hidden = false
@@ -79,7 +90,7 @@ export function closeSettings() {
 export function goBack(fromDevice = false) {
   if (busy) return true
   if (nestedBack) nestedBack()
-  else if (section) menu()
+  else if (section && !direct) menu()
   else if (fromDevice === true) return false
   else context.close()
   return true
@@ -90,10 +101,12 @@ function confirmAction(message, restoring = false) {
     $('confirm-title').textContent = restoring ? 'Substituir dados locais?' : 'Confirmar exclusão'
     $('question').textContent = message
     $('safety-copy').hidden = !restoring
+    $('safety-copy').textContent = 'Exportar backup atual'
     $('safety-copy').onclick = async () => {
       const btn = $('safety-copy')
       btn.disabled = $('confirm-yes').disabled = true
       try {
+        const { exportFile } = await import('./backup.js')
         await exportFile('json')
         btn.textContent = 'Backup solicitado · baixar novamente'
       } catch { btn.textContent = 'Falha ao exportar. Tentar novamente' }
@@ -111,15 +124,21 @@ async function navigate(key) {
   section = key
   const root = document.createElement('div')
   $('content').replaceChildren(root)
-  $('page-title').textContent = sections[key]
+  $('page-title').textContent = direct ? (direct === 'ride' ? 'Receitas' : 'Despesas') : sections[key]
   window.scrollTo(0,0)
   if (key === 'editor' || key === 'history') {
     const { openHistory, openEditor } = await import('./history.js')
     if (!root.isConnected) return
     const open = key === 'history' ? openHistory : openEditor
-    await open(root, { ...context, back:goBack, confirm:confirmAction, setBack:fn => { nestedBack = fn } })
-  } else if (key === 'backup') backupPage(root)
-  else {
+    await open(root, { ...context, back:goBack, confirm:confirmAction, setBack:fn => { nestedBack = fn },
+      onRefresh:fn => { onRefresh = fn }
+    }, direct)
+  } else if (['shifts','account','backup'].includes(key)) {
+    const open = key === 'shifts' ? (await import('./shifts.js')).openShifts :
+      key === 'account' ? (await import('./account.js')).openAccount : (await import('./backup.js')).openBackup
+    if (root.isConnected) await open(root, { ...context, back:goBack, confirm:confirmAction,
+      setBusy:value => { busy = value } })
+  } else {
     const prefs = await getPrefs()
     if (!root.isConnected) return
     if (key === 'goals') {
@@ -179,78 +198,5 @@ function platformsPage(root, prefs) {
     await navigate('history')
     const filter = document.querySelector('.hist-filters')
     if (filter) filter.open = true
-  }
-}
-async function exportFile(format,start,end) {
-  const data = await backup(start,end)
-  const csv = format === 'csv'
-  const blob = new Blob([csv ? toCSV(data) : JSON.stringify(data)],{
-    type:csv ? 'text/csv;charset=utf-8' : 'application/json'
-  })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = 'alphilla-contador-' + (start ? start + '-a-' + end : 'completo-' + localDate()) + '.' + format
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(link.href),60000)
-}
-function backupPage(root) {
-  root.innerHTML = `<div class="stack">
-    <section class="stack panel">
-      <h2>Exportar dados</h2>
-      <label>Período<select id="export-period">
-        <option value="all">Todo o histórico</option><option value="range">Período personalizado</option>
-      </select></label>
-      <div class="stack" id="export-range" hidden>
-        <label>Data inicial<input type="date" id="from" value="${localDate()}"></label>
-        <label>Data final<input type="date" id="until" value="${localDate()}"></label>
-      </div>
-      <button class="primary" id="export-json">Exportar backup JSON</button>
-      <button class="secondary" id="export-csv">Exportar planilha CSV</button>
-      <p class="muted">O JSON inclui os lançamentos, as metas e as preferências. Guarde uma cópia fora do aparelho. Use o CSV para consultar os dados em planilhas.</p>
-    </section>
-    <section class="stack panel"><h2>Restaurar backup</h2>
-      <p class="muted">Escolha um arquivo JSON do Alphilla Contador. Você poderá revisar a substituição antes de confirmar.</p>
-      <input id="restore-file" type="file" accept=".json,application/json" hidden>
-      <button class="secondary" id="restore-button">Escolher arquivo JSON</button>
-      <p class="muted" id="restore-status" role="status" hidden></p>
-    </section>
-  </div>`
-  $('export-period').onchange = event => { $('export-range').hidden = event.target.value === 'all' }
-  for (const format of ['csv','json']) {
-    const btn = $('export-' + format)
-    btn.onclick = async () => {
-      btn.disabled = true
-      const all = $('export-range').hidden
-      try { await exportFile(format,all ? null : $('from').value, all ? null : $('until').value) }
-      catch (error) { context.report(error) }
-      finally { btn.disabled = false }
-    }
-  }
-  const file = $('restore-file'), status = $('restore-status')
-  $('restore-button').onclick = () => file.click()
-  file.onchange = async () => {
-    const selected = file.files[0]
-    file.value = ''
-    if (!selected || busy) return
-    busy = true
-    root.inert = true
-    status.hidden = false
-    status.textContent = 'Verificando arquivo…'
-    try {
-      const data = validateBackup(JSON.parse(await selected.text()))
-      const scope = data.start === null ? 'Todos os lançamentos, metas e preferências deste aparelho serão substituídos.'
-        : `Serão substituídos os lançamentos e as metas de ${brDate(data.start)} a ${brDate(data.end)}. As demais datas e preferências serão mantidas.`
-      const message = `${scope}\n\nO arquivo contém ${data.entries.length} lançamento(s). Esta ação não pode ser desfeita.`
-      if (!await confirmAction(message,true)) { status.hidden = true; return }
-      status.textContent = 'Restaurando dados… Mantenha o aplicativo aberto.'
-      await restore(data)
-      await context.changed()
-      menu()
-      context.notify('Backup restaurado.')
-    } catch (err) {
-      status.textContent = err.name === 'Error' ? err.message : 'Não foi possível restaurar este arquivo. Confira o backup e o espaço livre.'
-    } finally { busy = false; root.inert = false }
   }
 }

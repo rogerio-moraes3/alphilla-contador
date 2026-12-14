@@ -1,8 +1,10 @@
-# Alphilla Contador
+# Alphilla Contador · revisão isolada de 14/12/2026
 
-**[Abrir e instalar o Alphilla Contador](https://rogerio-moraes3.github.io/alphilla-contador/)**
+**Somente desenvolvimento.** A branch `dev/alphilla-pwa-v2` parte de `cb1bd6e`. A publicação existente continua separada. Use o [relatório de validação](ENTREGA.md), os [requisitos](PRD.md), as [mudanças](CHANGELOG.md) e o [guia do simulador](server/README.md) para avaliar esta cópia. Nenhuma oferta está liberada para venda.
 
-PWA em português para registrar corridas, despesas e metas diárias. Funciona com HTML, CSS e módulos de JavaScript nativos. Não usa conta, servidor de dados, fontes remotas ou rastreadores.
+**[Abrir a versão pública anterior](https://rogerio-moraes3.github.io/alphilla-contador/)**
+
+PWA em português para registrar corridas, despesas e metas diárias. Funciona com HTML, CSS e módulos de JavaScript nativos. A versão estática dispensa conta, servidor de dados, fontes remotas e rastreadores. O laboratório em `127.0.0.1` usa um servidor de autorização com contas e pedidos fictícios.
 
 ## Instalação no Android
 
@@ -18,13 +20,19 @@ Abra o aplicativo publicado no Chrome com acesso à internet. Na engrenagem, agu
 - Na engrenagem, consulte o histórico e toque em um lançamento para corrigi-lo. A pesquisa por descrição ignora caixa e acentos. A semana começa na segunda-feira. Dias trabalhados são as datas com pelo menos uma corrida em qualquer plataforma. As médias por dia corrido incluem o intervalo completo selecionado.
 - Ocultar plataformas altera apenas os cartões visíveis. A correção de quantidade aumenta o total com lançamentos sem valor ou, após confirmação, exclui os mais recentes.
 
+### Recursos locais em avaliação
+
+Toque em **Receitas** ou **Despesas** no rodapé para consultar a lista e o total do tipo escolhido. Voltar retorna ao formulário que estava aberto. Os botões de cima continuam alternando as telas de registro. Em **Configurações → Jornada**, marque o início e o fim se desejar. Uma jornada aberta atravessa a meia-noite e a reabertura, sem misturar os totais de dias diferentes.
+
 ## Dados e recuperação
 
 Os dados ficam no IndexedDB do perfil do navegador neste aparelho. O app solicita armazenamento persistente, sujeito à decisão do navegador. Não há sincronização. Limpar os dados do site, perder o celular ou mudar de navegador pode tornar os registros inacessíveis.
 
 Em **Configurações → Backup e exportação**, guarde regularmente uma cópia JSON completa em local seguro, de preferência fora do aparelho. Os arquivos contêm informações em texto legível. O CSV usa UTF-8 com BOM, ponto e vírgula e vírgula decimal para planilhas.
 
-Um JSON completo substitui lançamentos, metas e preferências. Um JSON parcial substitui apenas os lançamentos e as metas dentro das datas indicadas, inclusive nas datas sem lançamentos. O app valida o arquivo, oferece exportar uma cópia antes da confirmação e restaura em uma transação única. Uma colisão de identificadores com datas externas ao período cancela a operação.
+Um JSON completo substitui lançamentos, metas, preferências e jornadas incluídas no formato novo. Arquivos antigos sem o campo de jornadas preservam as jornadas atuais. Uma cópia parcial substitui o intervalo escolhido, inclusive dias vazios, e mantém as preferências. A jornada pertence à data local de início. O app valida o arquivo, oferece exportar uma cópia antes da confirmação e restaura em uma transação única. Uma colisão de identificadores com datas externas ao período cancela a operação.
+
+Nesta revisão, a cópia diária depende do uso do app, de tempo para concluir e de espaço livre. Existe também uma cópia anterior à última troca. As duas ficam no navegador. Verifique o último arquivo completo exportado e confirme separadamente se guardou uma cópia fora do aparelho. O limite de restauração é de 32 MiB. Uma cópia local ou um download solicitado não comprovam armazenamento externo.
 
 ## Desenvolvimento e testes
 
@@ -35,17 +43,22 @@ Os testes usam Node.js 22 ou superior, Python 3 e Playwright com Chromium. As de
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
-node --test tests/history.test.mjs
+node --test tests/history.test.mjs tests/access.test.mjs
 python tests/db.py
 python tests/history.py
 python tests/smoke.py
 python tests/theme.py
+python tests/ux_v2.py
+python tests/backup.py
+python tests/access_ui.py
+python tests/compare.py
+python tests/licensed_perf.py
 ```
 
 Os testes usam perfis temporários e dados sintéticos. A tela móvel, o relógio, a alternância de foco e a área disponível com o teclado são simulados. O teste de instalação verifica os critérios do Chromium, o manifesto, os ícones e o cache offline. A instalação no Android físico depende do aparelho.
 
-## Publicação
+## Isolamento e atualização do cache
 
-A pasta `public/` contém o aplicativo inteiro. O GitHub Pages publica a raiz do ramo `gh-pages`. O código de desenvolvimento, os testes e as ferramentas ficam em `main`.
+Para o laboratório comercial, use `node server/dev.mjs 8787` em Node 22.20 com SQLite nativo e um perfil de teste exclusivo. A aplicação estática local e o laboratório devem usar portas diferentes. O laboratório aceita dados fictícios apenas. O módulo SQLite exibiu aviso de recurso experimental no ambiente testado.
 
-Quando o desenho em `public/car.svg` mudar, gere os ícones com `python tools/icons.py`. Após alterar o aplicativo, rode `python tools/version.py`, valide os testes e faça o commit em `main`. Use `git subtree split --prefix=public -b gh-pages` para atualizar o ramo de publicação e envie os dois ramos ao repositório do projeto. O cache é versionado pelo conteúdo. Após uma atualização, feche todas as janelas do app e reabra para usar a nova versão. O banco local é independente do cache.
+A cada mudança dos arquivos públicos, execute `python tools/version.py` e teste de novo. A atualização do cache é ativada após fechar as janelas antigas. O banco local tem versão independente. Não publique a branch, o simulador ou seus arquivos de teste. Não use uma versão de retorno incompatível com o esquema 3.

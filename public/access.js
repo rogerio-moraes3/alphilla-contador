@@ -1,0 +1,12 @@
+// Esta chave de desenvolvimento só existe no HTML do simulador em loopback.
+export const enabled = typeof document !== 'undefined' &&
+  ['127.0.0.1','localhost','[::1]'].includes(location.hostname) &&
+  !!document.querySelector('meta[name="alphilla-dev"][content="local"]')
+let gate
+export async function initAccess() {
+  if (!enabled || gate) return
+  gate = await import('./lease.js')
+  await gate.start()
+}
+export const canWrite = () => !enabled || !!gate?.writable()
+export const statusLabel = () => enabled ? gate?.label() ?? 'Somente leitura' : ''

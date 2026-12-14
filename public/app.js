@@ -1,6 +1,6 @@
-import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs } from './db.js'
+import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs, setWritePolicy } from './db.js'
+import { canWrite, initAccess } from './access.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
-import { openSettings, goBack, closeSettings } from './settings.js'
 import { applyTheme } from './theme.js'
 
 if ('serviceWorker' in navigator) {
@@ -12,6 +12,20 @@ const weekday = new Intl.DateTimeFormat('pt-BR', { weekday:'long' })
 const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits:1 })
 const sync = 'BroadcastChannel' in window ? new BroadcastChannel('alphilla-contador') : null
 const cards = new Map()
+setWritePolicy(canWrite)
+function writable() {
+  if (canWrite()) return true
+  notify('Somente leitura. Consulte seu acesso em Configurações.')
+  return false
+}
+let copying = false, dayEmpty = false
+function scheduleCopy() {
+  if (copying) return
+  copying = true
+  const task = () => import('./backup.js').then(m => m.dailyCopy()).catch(console.warn).finally(() => { copying = false })
+  if ('requestIdleCallback' in window) requestIdleCallback(task,{timeout:10000})
+  else setTimeout(task,3000)
+}
 
 function notify(message) {
   clearTimeout(toastTimer)
@@ -39,6 +53,8 @@ function prepare() {
   $('cards').insertAdjacentHTML('beforeend','<p id="empty" class="panel empty" hidden>Ative uma plataforma em Configurações para registrar corridas.</p>')
 }
 function render({ entries, goal }, date) {
+  if (date !== displayedDate || (dayEmpty && entries.length)) setTimeout(scheduleCopy,3500)
+  dayEmpty = !entries.length
   displayedDate = date
   currentGoal = goal
   const dow = weekday.format(new Date(date + 'T12:00:00'))
@@ -154,7 +170,7 @@ function readAmount(field, expense) {
   return value
 }
 async function saveForm(form, entry) {
-  if (pendingForm) return
+  if (pendingForm || !writable()) return
   pendingForm = true
   const buttons = form.querySelectorAll('button')
   buttons.forEach(button => button.disabled = true)
@@ -173,7 +189,7 @@ $('income-tab').onclick = () => switchTab(true)
 $('expense-tab').onclick = () => switchTab(false)
 $('cards').onclick = event => {
   const button = event.target.closest('button')
-  if (!button) return
+  if (!button || !writable()) return
   const { plus, minus } = button.dataset
   if (plus && prefs.values) return rideForm(plus)
   const operation = minus ? undoRide(localDate(),minus) : putEntry({type:'ride',platform:plus,amount:null})
@@ -203,27 +219,50 @@ $('spend').onsubmit = event => {
 $('expense-amount').onkeydown = e => {
   if (e.key === 'Enter') { e.preventDefault(); $('description').focus() }
 }
-$('settings').onclick = () => {
-  if (pendingForm) return
-  history.pushState({settings:true},'')
-  openSettings({notify,changed,report,close:() => history.back()})
+// O navegador pode oferecer instalação antes da primeira visita às configurações.
+let admin, opening = false
+const install = { prompt:null }
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault()
+  install.prompt = event
+  if ($('install')) $('install').hidden = false
+})
+window.addEventListener('appinstalled', () => {
+  install.prompt = null
+  if ($('install')) $('install').hidden = true
+})
+async function showAdmin(reportType = '') {
+  if (pendingForm || opening) return
+  opening = true
+  try {
+    admin ??= await import('./settings.js')
+    if (pendingForm || !$('admin').hidden) return
+    history.pushState({settings:true},'')
+    admin.openSettings({notify,changed,report,install,close:() => history.back()},reportType)
+  } catch { notify('Configurações indisponíveis. Verifique o cache offline e tente novamente.') }
+  finally { opening = false }
 }
-$('back').onclick = goBack
+$('settings').onclick = () => showAdmin()
+for (const button of document.querySelectorAll('[data-report]')) {
+  button.onclick = () => showAdmin(button.dataset.report)
+}
+$('back').onclick = () => admin?.goBack()
 window.addEventListener('popstate', () => {
   if ($('admin').hidden) return
-  if (goBack(true)) history.pushState({settings:true},'')
-  else { closeSettings(); checkDate(true) }
+  if (admin.goBack(true)) history.pushState({settings:true},'')
+  else { admin.closeSettings(); checkDate(true) }
 })
 document.addEventListener('pointerdown', () => navigator.storage?.persist?.().catch(()=>{}), {once:true})
 document.addEventListener('click', () => checkDate(),true)
 document.addEventListener('submit', () => checkDate(),true)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDate(true) })
 for (const event of ['focus','pageshow']) window.addEventListener(event, () => checkDate(true))
-if (sync) sync.onmessage = () => checkDate(true)
+if (sync) sync.onmessage = () => { checkDate(true); admin?.refreshReport() }
+document.addEventListener('visibilitychange', () => admin?.refreshReport())
 setInterval(() => { if (!document.hidden) checkDate() },1000)
 prepare()
 try {
-  prefs = await init()
+  ;[prefs] = await Promise.all([init(),initAccess().catch(report)])
   applyTheme(prefs.theme)
   await refresh()
   $('home').inert = false
