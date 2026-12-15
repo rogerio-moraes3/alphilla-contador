@@ -21,6 +21,7 @@ with Popen(['node','tests/pages-fixture.mjs'],stdout=PIPE,text=True) as proc:
                 ready(p)
                 allowed(p,True)
                 until(p,"()=>!!navigator.serviceWorker.controller")
+                assert p.evaluate("async()=>{const r=await caches.match(location.origin+'/');return !!r&&!r.redirected}")
                 print('Trial ativo',p.evaluate('performance.now()'))
                 end=statuses(p)['trial_end']
                 assert not p.locator('input[type=email]').count()

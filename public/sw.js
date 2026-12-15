@@ -1,9 +1,9 @@
 // Execute python tools/version.py a cada publicação após alterar o aplicativo.
-const VERSION = 'caf991a3378c802f'
+const VERSION = '7d8dbd615af78098'
 const PREFIX = 'alphilla-contador-shell-'
 const CACHE = PREFIX + VERSION
 const FILES = [
-  'index.html','app.js','ui.js','db.js','theme.js','history.js','settings.js','style.css','history.css',
+  './','app.js','ui.js','db.js','theme.js','history.js','settings.js','style.css','history.css',
   'manifest.webmanifest','icon-192.png','icon-512.png','maskable.png','car.svg',
   'access.js','backup.js','shifts.js'
 ]
@@ -31,7 +31,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || !request.url.startsWith(base)) return
   const url = new URL(request.url)
   url.search = ''
-  const key = url.href === base ? base + 'index.html' : url.href
+  // Pages redireciona index.html. Navegações offline exigem a resposta final sem redirecionamento.
+  const key = url.href === base + 'index.html' ? base : url.href
   if (!paths.has(key)) return
   event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(key)) || fetch(request)))
 })
