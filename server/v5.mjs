@@ -74,6 +74,17 @@ export async function api(request,env,provider=null,now=Date.now()){
   const {pathname,origin}=new URL(request.url)
   const path=pathname.slice(5)
   const db=env.DB
+  if(path==='invite.webmanifest'&&request.method==='GET'){
+    const id=new URL(request.url).searchParams.get('id')
+    if(!id||!/^[-\w]{32}$/.test(id))return denied('Convite inválido.',400)
+    const file=await env.ASSETS.fetch(new Request(origin+'/manifest.webmanifest'))
+    if(!file.ok)return denied()
+    const manifest=await file.json()
+    manifest.scope=manifest.id='/'
+    manifest.start_url='/?recebido='+id
+    for(const icon of manifest.icons)icon.src='/'+icon.src.replace(/^\.\//,'')
+    return new Response(JSON.stringify(manifest),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'private,no-store'}})
+  }
   if(path==='webhook' && request.method==='POST'){
     if(!provider)return denied('Integração desativada.',503)
     const delivery=await processDelivery(Buffer.from(await request.arrayBuffer()),Object.fromEntries(request.headers),{

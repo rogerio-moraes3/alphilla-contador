@@ -53,3 +53,11 @@ Base f6b669c preservada. Versão e notas em Sobre, integridade do cache, aviso a
 Passaram 37 testes Node e fluxos Chrome locais de atualização interrompida, offline, PDF, dois participantes, jogos, recuperação P0, temas, histórico, backup, trial e bloqueio de cobranças. Repetir com python -B tests/release.py e node --test tests/*.test.mjs. Medições locais em evidence/v62.json. O teste de aviso exige novo identificador de build.
 
 Próximo passo é conferir o alias v6 em HTTPS e os aparelhos reais. Faltam identidade comercial, recuperação sem aparelho, validação de ofertas e pedidos oficiais, entrega real e autorização do CEO. Checkout, webhook comercial e upgrade seguem bloqueados. Não migrar origem.
+
+## 15/12/2026 · V6.3 · desafios em homologação
+
+Base 11ba4e1, validação comercial 2c74d98 isolada. Convites por URL e fragmento legado, diálogo imediato, manifesto de instalação com convite e opção de copiar para ambientes isolados. Envio automático consentido de um total por desafio, sem linhas financeiras. Relógio do servidor, regras versionadas, confirmação, cronômetro, modos por chegada ou desempenho, empate compartilhado e histórico. O prazo é exclusivo. O resultado por tempo é consolidado na primeira consulta ou operação após o prazo, com data de corte do servidor. Os avisos são internos. Dados autodeclarados. Sem push externo.
+
+D1 Preview atualizado uma vez com server/friends-v63.sql após friends.sql. Não reaplicar. A migração preserva pontuações anteriores em previous_score. Antes do primeiro envio automático de participantes antigos, pedir autorização. Não usar a V6.2 para escrever em competições V6.3. Em contingência, bloquear somente o envio social e preservar os bancos.
+
+44 testes Node, Chrome local com instalação simulada em armazenamento separado, convite antigo, recusa, saída e retorno, sincronização offline e placar final. Atualização P0, backup, PDF e troca de cache. Medições em evidence/v63.json. Faltam homologação física pelo WhatsApp, Safari e Chrome instalado. Não liberar vendas.

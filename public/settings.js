@@ -75,13 +75,15 @@ function menu() {
   } else note.textContent = 'Este navegador não oferece acesso offline.'
 }
 export function refreshReport() { if (!document.hidden) onRefresh?.() }
+export const showChallenge=d=>navigate('challenge',d)
 export function openSettings(ctx, kind) {
   $('admin').classList.toggle('quick',!!kind)
   direct = kind==='add-platform'?'':kind
   context = ctx
   $('admin').hidden = false
   $('home').hidden = true
-  if(kind==='add-platform')navigate('platforms',true).catch(context.report)
+  if(kind==='challenge'){direct='';navigate('challenge',ctx.board).catch(context.report)}
+  else if(kind==='add-platform')navigate('platforms',true).catch(context.report)
   else if (kind==='account') navigate('account').catch(context.report)
   else if (direct) navigate('history').catch(context.report)
   else menu()
@@ -142,7 +144,7 @@ async function navigate(key,add=false) {
   }
   if(key==='challenge'){
     const m=await import('./challenge.js')
-    if(root.isConnected)await m.open(root,context)
+    if(root.isConnected)await m.open(root,{...context,account:()=>navigate('account')},add||null)
     return
   }
   if(key==='help'){

@@ -206,7 +206,16 @@ function recordsChanged(invalidate = false) {
   recordTimer = setTimeout(() => import('./records.js')
     .then(m => m.checkRecord(notify,invalidate)).catch(console.warn),350)
 }
+let scoreTimer
+function queueScore(){
+  try{
+    if(!cloud||!premium()||!localStorage.getItem('alphilla.auto')||!navigator.onLine)return
+    clearTimeout(scoreTimer)
+    scoreTimer=setTimeout(()=>import('./scores.js').then(m=>m.sync()).catch(()=>{}),650)
+  }catch{}
+}
 function changed() {
+  queueScore()
   sync?.postMessage('changed')
   return refresh(true).then(() => recordsChanged(!$('admin').hidden)).catch(report)
 }
@@ -322,14 +331,15 @@ window.addEventListener('appinstalled', () => {
   install.prompt = null
   if ($('install')) $('install').hidden = true
 })
-async function showAdmin(reportType = '',filter='') {
+async function showAdmin(reportType = '',filter='',board) {
   if (pendingForm || opening) return
   opening = true
   try {
     admin ??= await import('./settings.js')
+    if(board&&!$('admin').hidden)return admin.showChallenge(board)
     if (pendingForm || !$('admin').hidden) return
     history.pushState({settings:true},'')
-    admin.openSettings({filter,undo,notify,changed,report,install,close:() => history.back()},reportType)
+    admin.openSettings({board,filter,undo,notify,changed,report,install,close:() => history.back()},reportType)
   } catch {
     if(!$('admin').hidden)admin?.closeSettings()
     notify('Configurações indisponíveis. Reconecte e reabra o aplicativo.')
@@ -376,8 +386,46 @@ if(!startup||!archived){
       }
     }
   }catch{}
+  function invitation(resume=false){
+    if(!cloud)return false
+    const url=new URL(location.href)
+    let id=url.searchParams.get('convite')??(url.hash.startsWith('#convite=')?url.hash.slice(9):null)
+    try{
+      const received=url.searchParams.get('recebido')
+      if(received!==null){
+        url.searchParams.delete('recebido')
+        history.replaceState(history.state,'',url)
+        if(localStorage.getItem('alphilla.received')!==received){
+          id=received
+          localStorage.setItem('alphilla.received',received)
+        }
+      }
+      if(id!==null){
+        if(/^[\w-]{32}$/.test(id)){
+          localStorage.setItem('alphilla.invite',id)
+          if(!received&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches)
+            document.querySelector('link[rel=manifest]').href='./api/invite.webmanifest?id='+id
+        }
+        url.searchParams.delete('convite');url.hash=''
+        history.replaceState(history.state,'',url)
+      }else if(resume)id=localStorage.getItem('alphilla.invite')
+    }catch{}
+    if(id===null)return false
+    $('guide')?.close()
+    import('./challenge.js').then(m=>m.invite(id,{
+      account:()=>showAdmin('account'),enter:d=>showAdmin('challenge','',d)
+    })).catch(report)
+    return true
+  }
+  window.addEventListener('hashchange',()=>invitation())
+  window.addEventListener('accesschange',()=>{queueScore();if(premium()&&!$('invitation'))invitation(true)})
+  window.addEventListener('challenge-end',()=>notify('Desafio encerrado. Confira o resultado em Jogos e desafios.'))
+  window.addEventListener('online',queueScore)
+  window.addEventListener('pageshow',queueScore)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueScore()})
+  queueScore()
   try{
-    if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches&&!localStorage.getItem('install-guide')){
+    if(!invitation(true)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches&&!localStorage.getItem('install-guide')){
       import('./help.js').then(m=>{if($('admin').hidden&&!document.querySelector('dialog[open]'))m.guide(install)}).catch(()=>{})
     }
   }catch{}

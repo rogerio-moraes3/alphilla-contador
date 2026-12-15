@@ -1,5 +1,5 @@
 // Execute python tools/version.py a cada publicação após alterar o aplicativo.
-const VERSION = 'a2afdd8acefea2b9'
+const VERSION = '477dcfa186c1ceb5'
 const RELEASE=null
 const HASHES={}
 async function validAsset(url,response){
@@ -17,7 +17,7 @@ const FILES = [
   'access.js','backup.js','shifts.js','platforms.js','help.js','updates.js'
 ]
 // Somente o servidor de ensaio injeta este prefixo e o acesso simulado.
-if (VERSION.startsWith('dev-') || VERSION.startsWith('preview-')) FILES.push('account.js','lease.js','records.js','plans.js','pdf.js','challenge.js')
+if (VERSION.startsWith('dev-') || VERSION.startsWith('preview-')) FILES.push('account.js','lease.js','records.js','plans.js','pdf.js','challenge.js','scores.js')
 const base = self.registration.scope
 const paths = new Set(FILES.map(path => new URL(path,base).href))
 

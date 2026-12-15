@@ -11,6 +11,7 @@ export function fixture(){
   const db=new DatabaseSync(':memory:')
   db.exec(readFileSync('server/v5.sql','utf8'))
   db.exec(readFileSync('server/friends.sql','utf8'))
+  db.exec(readFileSync('server/friends-v63.sql','utf8'))
   const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'})
   const env={SIGNING_PEM:privateKey.export({format:'pem',type:'pkcs8'}),DB:{
     prepare:q=>({bind:(...args)=>({first:()=>db.prepare(q).get(...args),all:()=>({results:db.prepare(q).all(...args)}),run:()=>db.prepare(q).run(...args)})})
@@ -21,6 +22,7 @@ if(process.argv[1]?.endsWith('pages-fixture.mjs')){
   const {env,publicKey}=fixture()
   const folder=mkdtempSync(join(tmpdir(),'alphilla-v5-'))
   build(folder,publicKey.export({format:'pem',type:'spki'}))
+  env.ASSETS={fetch:async()=>new Response(readFileSync(join(folder,'manifest.webmanifest')))}
   if(process.argv.includes('--p0'))console.log(folder)
   const host=createServer(async(req,res)=>{
     const url='http://127.0.0.1:'+host.address().port+req.url

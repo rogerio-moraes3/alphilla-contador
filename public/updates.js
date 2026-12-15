@@ -65,6 +65,7 @@ export function about(root,open){
     <button id="check-update" class="primary">Verificar atualizações</button><p role="status"></p>
     <details><summary>Histórico de atualizações</summary>
     ${release?'<p>'+summary+' · '+esc(release.news)+' '+esc(release.fix)+'</p>':''}
+    <p>6.2 · Jogos, medalhas e desafios entre amigos.</p>
     <p>6.1 · Recuperação de cache e exclusão de plataformas com histórico preservado.</p>
     <p>6.0 · Plataformas personalizadas, perfis e PDF.</p></details>
     <button class="secondary" data-nav="backup">Backup e restauração</button>
