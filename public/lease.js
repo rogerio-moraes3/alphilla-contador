@@ -11,7 +11,7 @@ const ACTIVE = new Set([TRIAL,'BASIC_LIFETIME','PREMIUM_LIFETIME'])
 const day = 86400000
 const base = {state:'SIGNED_OUT',account:null,trial_end:null}
 let current = base, key, revision = 0, pending = false, lastIntent
-let high = 0, issued = 0, anchor = 0, invalid = false, lastLabel
+let offset = 0, high = 0, issued = 0, anchor = 0, invalid = false, lastLabel
 let cached = null, lastSync = 0
 const notify = () => {
   lastLabel = label()
@@ -37,7 +37,7 @@ function mark() {
   }
 }
 function now() {
-  const wall = Date.now()
+  const wall = Date.now() + offset
   const elapsed = issued + performance.now() - anchor
   high = Math.max(high,wall,elapsed)
   // Um relógio local não é inviolável. Se houver recuo, exigir o servidor.
@@ -93,11 +93,12 @@ async function resume(snapshot) {
   invalid = false
   try {
     if (snapshot && snapshot !== SIGNOUT) {
-      const {token,account} = JSON.parse(snapshot)
+      const {token,account,lag=0} = JSON.parse(snapshot)
       const proof = await verify(token,account)
       if (revision !== id) return
       anchor = performance.now()
       issued = proof.iat
+      offset = Number.isSafeInteger(lag) && lag>=0 && lag<=600000 ? lag : 0
       const prior = Number(read(CLOCK))
       high = Math.max(issued,prior)
       invalid = !Number.isFinite(prior) || prior < issued
@@ -176,11 +177,15 @@ export async function reconcile(path='access', data) {
     current = next
     if(cloud && state.endsWith('_LIFETIME'))sessionStorage.removeItem('alphilla.pending')
     lastIntent = result.lastIntent
+    // Compensa somente atraso moderado medido na validação online.
+    // Nunca subtrair tempo do relógio local nem mudar o vencimento assinado.
+    const lag = server_now - Date.now()
+    offset = lag>0 && lag<=600000 ? lag : 0
     issued = high = server_now
     anchor = performance.now()
     invalid = false
     save(CLOCK,String(high))
-    store(lease ? JSON.stringify({token:lease,account}) : null)
+    store(lease ? JSON.stringify({token:lease,account,lag:offset}) : null)
     notify()
     return result
   } finally { pending = false }

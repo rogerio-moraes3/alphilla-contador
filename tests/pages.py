@@ -16,6 +16,7 @@ with Popen(['node','tests/pages-fixture.mjs'],stdout=PIPE,text=True) as proc:
                 p.on('pageerror',lambda err:errors.append(str(err)))
                 cdp=ctx.new_cdp_session(p)
                 cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
+                p.add_init_script('window.wall=Date.now.bind(Date); Date.now=()=>wall()-190000')
                 p.goto(url)
                 ready(p)
                 allowed(p,True)
@@ -43,6 +44,12 @@ with Popen(['node','tests/pages-fixture.mjs'],stdout=PIPE,text=True) as proc:
                 tap(p,'[data-plus=Uber]')
                 count(p,'Uber',1)
                 assert not calls
+                p.evaluate("()=>{Date.now=()=>wall()-250000}")
+                allowed(p,False)
+                assert statuses(p)['invalid']
+                p.reload()
+                ready(p)
+                allowed(p,True)
                 p.evaluate("end=>{Date.now=()=>end}",end)
                 allowed(p,False)
                 tap(p,'[data-plus=Uber]')
