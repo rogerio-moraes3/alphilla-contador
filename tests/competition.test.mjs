@@ -97,3 +97,12 @@ test('Migração de desafios V6.2 mantém pontuação e congela resultados antig
  assert.equal(db.prepare('SELECT joined FROM friend_scores').get().joined,0)
  db.close()
 })
+test('Aparelho três minutos atrasado ou adiantado em desafio de um minuto',()=>{
+ const t=new Date(2026,11,15,12).getTime()
+ const ride={date:'2026-12-15',time:'12:00:01',created:t+1000,type:'ride'}
+ for(const offset of [-187000,187000]){
+   const server=t+offset
+   const d={offset,joined:server,starts:server,ends:server+60000,metric:'rides'}
+   assert.equal(points(d,[{...ride,created:t-1},ride,{...ride,created:t+60001}],t+70000),1)
+ }
+})

@@ -61,3 +61,5 @@ Base 11ba4e1, validação comercial 2c74d98 isolada. Convites por URL e fragment
 D1 Preview atualizado uma vez com server/friends-v63.sql após friends.sql. Não reaplicar. A migração preserva pontuações anteriores em previous_score. Antes do primeiro envio automático de participantes antigos, pedir autorização. Não usar a V6.2 para escrever em competições V6.3. Em contingência, bloquear somente o envio social e preservar os bancos.
 
 44 testes Node, Chrome local com instalação simulada em armazenamento separado, convite antigo, recusa, saída e retorno, sincronização offline e placar final. Atualização P0, backup, PDF e troca de cache. Medições em evidence/v63.json. Faltam homologação física pelo WhatsApp, Safari e Chrome instalado. Não liberar vendas.
+
+Ajuste V6.3 após o primeiro ensaio HTTPS. Criar não pode perder o toque enquanto a lista sincroniza na reconexão. O dispositivo estava 187 s atrás do servidor. Usar a diferença do aceite para comparar lançamentos sem alterar o histórico. 45/45 testes Node e regressão Chrome local com reconexão lenta e instalação isolada. Revalidar em HTTPS.

@@ -7,11 +7,11 @@ import {premium} from './access.js'
 
 const labels={rides:'Corridas',delivery:'Entregas',revenue:'Faturamento',saving:'Economia',profit:'Lucro registrado',goals:'Metas diárias atingidas'}
 const count=k=>k==='rides'||k==='delivery'||k==='goals'
-const format=(d,value)=>count(d.metric)?value+' '+labels[d.metric].toLowerCase():money(value)
+const format=(d,value)=>count(d.metric)?value+' '+(value===1?({rides:'corrida',delivery:'entrega',goals:'meta diária atingida'})[d.metric]:labels[d.metric].toLowerCase()):money(value)
 const stamp=t=>new Date(t-10800000).toISOString().slice(0,16)
 const when=t=>brDate(stamp(t).slice(0,10))+' '+stamp(t).slice(11)
 const label=d=>escapeHTML(labels[d.metric]+' · '+when(d.starts)+' a '+when(d.ends)+' · '+format(d,d.goal))
-const span=n=>n%1440===0?n/1440+' dia(s)':n%60===0?n/60+' h':n+' min'
+const span=n=>n%1440===0?n/1440+(n===1440?' dia':' dias'):n%60===0?n/60+' h':n+' min'
 const policy=m=>m==='first'?'Primeiro total válido recebido pelo servidor que atingir a meta vence. Sem meta atingida, não há vencedor.':'Maior resultado positivo no fim vence, mesmo acima da meta. Empates dividem a posição.'
 const explain=m=>({profit:'Saldo positivo de todas as receitas menos despesas do período.',saving:'Soma dos saldos positivos de cada dia.',goals:'Uma meta diária por data, considerando apenas os lançamentos elegíveis.',revenue:'Soma das receitas informadas.'})[m]||'Só conta a atividade indicada. Registros mistos sem tipo definido ficam de fora.'
 const btn=(key,title)=>`<button type="button" class="secondary" data-do="${escapeHTML(key)}">${title}</button>`
@@ -117,7 +117,18 @@ export async function open(root,ctx,initial){
   const account=view().account
   const forget=id=>remember({id,closed:true},false,account)
   window.removeEventListener('online',reconnect)
-  reconnect=()=>{if(root.isConnected&&premium())run(async()=>{await sync();if(current)show(await api('read',{id:current.id}));else if(root.querySelector('#mine'))await list()})}
+  reconnect=async()=>{
+    if(!root.isConnected||!premium())return
+    const offline=root.querySelector('#offline-score')
+    try{
+      if(offline&&current){
+        await sync()
+        const next=await api('read',{id:current.id})
+        if(offline.isConnected&&!busy)show(next)
+      }else if(root.querySelector('#board'))await refresh()
+      else if(root.querySelector('#mine'))await list(root.querySelector('#mine'))
+    }catch(e){if(root.isConnected)ctx.notify(e.message)}
+  }
   window.addEventListener('online',reconnect)
   function draw(html){
     root.innerHTML=info+html
@@ -129,11 +140,12 @@ export async function open(root,ctx,initial){
     catch(e){ctx.notify(e.message);if(!root.children.length)draw(btn('list','Tentar novamente')+(premium()?games():''))}
     finally{busy=false}
   }
-  async function list(){
-    current=null
+  async function list(previous){
+    if(!previous)current=null
     const offline=!navigator.onLine
     if(!offline&&premium())await sync()
     const {items=[]}=offline?{items:Object.values(active(account))}:await api('list')
+    if(previous&&(!previous.isConnected||busy))return
     if(!offline)for(const d of items)remember(d,false,account)
     if(!premium()){
       draw('<section class="stack panel"><h2>Disponível no Premium e no teste ativo</h2>'+items.map(d=>
@@ -264,7 +276,7 @@ export async function open(root,ctx,initial){
       try{
         await sync()
         const next=await api('read',{id:d.id})
-        if(!busy&&current===d&&root.querySelector('#board')&&!root.querySelector('#choice').children.length)return show(next)
+        if(root.isConnected&&!busy&&current===d&&root.querySelector('#board')&&!root.querySelector('#choice').children.length)return show(next)
       }catch{}
     }
     refreshTimer=setTimeout(refresh,12000)
@@ -356,7 +368,7 @@ export async function open(root,ctx,initial){
         const d=active(account)[a==='read'?id:a]
         if(!d)throw Error('Conecte-se para consultar a classificação.')
         current=d
-        draw('<h2>'+label(d)+'</h2><p>Offline · progresso local · '+format(d,await localScore(d))+'</p><p>Reconecte antes do encerramento para sincronizar.</p>'+btn('list','Voltar'))
+        draw('<h2 id="offline-score">'+label(d)+'</h2><p>Offline · progresso local · '+format(d,await localScore(d))+'</p><p>Reconecte antes do encerramento para sincronizar.</p>'+btn('list','Voltar'))
         return
       }
       await sync()

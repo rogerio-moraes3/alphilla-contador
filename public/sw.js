@@ -1,5 +1,5 @@
 // Execute python tools/version.py a cada publicação após alterar o aplicativo.
-const VERSION = '477dcfa186c1ceb5'
+const VERSION = '191733a8e324f5b3'
 const RELEASE=null
 const HASHES={}
 async function validAsset(url,response){

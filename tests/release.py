@@ -105,6 +105,10 @@ def product(b,url):
         expect(p.locator('#content')).to_contain_text('de 3')
         act(p,'list')
     print('OK dois jogos offline')
+    p.evaluate('''()=>{const original=window.fetch;window.fetch=async(...a)=>{
+       if(a[0]==='/api/challenge'&&JSON.parse(a[1].body).action==='list')await new Promise(r=>setTimeout(r,900))
+       return original(...a)
+    }}''')
     c.set_offline(False)
     act(p,'create')
     p.fill('[name=nickname]','Ana')

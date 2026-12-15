@@ -5,7 +5,9 @@ export const api=(action,data={})=>request('challenge',{action,...data})
 export const dayStart=date=>Date.parse(date+'T00:00:00-03:00')
 export const endOf=d=>d.ends??dayStart(d.last)+86400000
 export function points(d,entries,now=Date.now(),goals=[]){
-  const start=Math.max(d.joined,d.starts??dayStart(d.first)),end=Math.min(now+1,endOf(d))
+  // Converte o intervalo oficial para o relógio que gravou o histórico.
+  const offset=d.offset??0
+  const start=Math.max(d.joined,d.starts??dayStart(d.first))-offset,end=Math.min(now+1,endOf(d)-offset)
   let sum=0
   const days=new Map()
   for(const r of entries){
@@ -33,7 +35,10 @@ export function remember(d,consent=false,account=view().account){
   else if(consent||state[d.id]?.membership===d.membership){
     const {id,first,last,metric,goal,revision,score,joined,membership,title,starts,ends,mode,rules,accepted,capacity}=d
     if(state[id]?.membership===membership&&state[id].revision>revision)return
-    state[id]={id,first,last,metric,goal,revision,score,joined,membership,title,starts,ends,mode,rules,accepted,capacity}
+    // A resposta do aceite fornece um limite conservador. Não mover o corte em cada leitura.
+    const offset=(state[id]?.membership===membership?state[id].offset:null)??(d.now-Date.now())
+    if(!Number.isFinite(offset))return
+    state[id]={offset,id,first,last,metric,goal,revision,score,joined,membership,title,starts,ends,mode,rules,accepted,capacity}
   }else return
   if(Object.keys(state).length){
     localStorage.setItem(key(account),JSON.stringify(state))
@@ -42,9 +47,9 @@ export function remember(d,consent=false,account=view().account){
 }
 const date=t=>new Date(t).toISOString().slice(0,10)
 export async function localScore(d){
-  const low=Math.max(d.starts??dayStart(d.first),d.joined)
+  const low=Math.max(d.starts??dayStart(d.first),d.joined)-(d.offset||0)
   if(Date.now()<low)return 0
-  const from=date(low-86400000),to=date(Math.min(Date.now(),endOf(d))+86400000)
+  const from=date(low-86400000),to=date(Math.min(Date.now(),endOf(d)-(d.offset||0))+86400000)
   const {entries,goals}=await range(from,to)
   return points(d,entries,Date.now(),goals)
 }
@@ -54,12 +59,13 @@ async function push(){
   if(!account||!premium()||!navigator.onLine)return
   const ok=()=>premium()&&view().account===account
   for(const d of Object.values(active(account))){
-    if(Date.now()>=endOf(d)){
+    const serverNow=Date.now()+(d.offset||0)
+    if(serverNow>=endOf(d)){
       const final=await api('read',{id:d.id}).catch(()=>null)
       if(final?.closed){remember(final,false,account);window.dispatchEvent(new Event('challenge-end'))}
       continue
     }
-    if(Date.now()<d.starts)continue
+    if(serverNow<d.starts)continue
     let score=await localScore(d)
     if(score===d.score||!ok())continue
     try{
