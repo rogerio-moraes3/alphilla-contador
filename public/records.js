@@ -1,4 +1,4 @@
-import { localDate, day, scanRides } from './db.js'
+import { unit,localDate, day, scanRides } from './db.js'
 import { money, brDate } from './ui.js'
 import { premium } from './access.js'
 
@@ -60,7 +60,7 @@ export async function checkRecord(notify,reset) {
   const wins=[]
   for(const k of Object.keys(current)) {
     if(best[k]?.date===today && past[k] && !announced[k]){
-      wins.push(k==='rides'?'corridas':'faturamento')
+      wins.push(k==='rides'?unit(true):'faturamento')
       announced[k]=true
     }
   }
@@ -72,7 +72,7 @@ export async function open(root,ctx){
   const {today,best,current,goal}=await summary(true)
   if(!root.isConnected || !premium())return
   const goalHit=current[goal.goalType]>=goal[goal.goalType]
-  const value=(key,n)=>key==='rides'?n+' corridas':money(n)
+  const value=(key,n)=>key==='rides'?n+' '+unit(true):money(n)
   const record=key=>best[key]?value(key,best[key].value)+' · '+brDate(best[key].date):'Sem registro'
   root.innerHTML=`<section class="stack panel"><h2>Recordes pessoais</h2>
     ${Object.keys(current).map(k=>`<div><strong>${record(k)}</strong><p>Hoje · ${value(k,current[k])}</p>
@@ -90,7 +90,7 @@ export async function open(root,ctx){
   function draw(){
     const id=++version
     const include=root.querySelector('#share-money').checked
-    const lines=[current.rides+' corridas',goalHit?'Meta diária atingida':'Meta em andamento','Recorde · '+record('rides')]
+    const lines=[current.rides+' '+unit(true),goalHit?'Meta diária atingida':'Meta em andamento','Recorde · '+record('rides')]
     if(include) lines.push('Hoje · '+money(current.revenue),'Recorde · '+record('revenue'))
     lines.push('Dados manuais · sem verificação das plataformas')
     text=['Alphilla Contador · '+brDate(today),...lines].join('\n')

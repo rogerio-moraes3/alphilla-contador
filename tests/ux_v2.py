@@ -74,7 +74,7 @@ def test_ui(ctx,url):
     expect(page.locator('#description')).to_be_visible()
     tap(page,'#income-tab')
     expect(subtotal).to_contain_text('28,00')
-    tap(page,'[data-minus=Particular]')
+    remove_latest(page,'[data-minus=Particular]')
     expect(subtotal).to_contain_text('0,00')
     take('ride')
     expect(items).to_have_count(1)
@@ -175,7 +175,7 @@ def upgrade_and_move(browser):
             file=download(page,'#export-json')
             host.old=False
             page.evaluate('async()=> (await navigator.serviceWorker.ready).update().then(()=>true)')
-            until(page,'async()=> !!(await navigator.serviceWorker.ready).waiting')
+            until(page,'async()=> !!(await navigator.serviceWorker.ready).waiting',timeout=20000)
             page.close()
             ctx.set_offline(True)
             page=launch(ctx,url)

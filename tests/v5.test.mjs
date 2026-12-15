@@ -34,7 +34,7 @@ test('Teste anônimo assinado de 168 h, sem renovação nem ativação por parâ
 test('Basic, Pix, duplicidade, upgrade, recuperação única e estornos',async()=>{
   const {env}=fixture()
   let order
-  const provider={checkout:o=>{order=o;return 'https://checkout.invalid'}}
+  const provider={upgradeProtected:true,checkout:o=>{order=o;return 'https://checkout.invalid'}}
   const call=client(env,provider),other=client(env),third=client(env)
   const {trial_end:end}=await call('trial')
   const upgrade={route:'BASIC_TO_PREMIUM'}
@@ -73,7 +73,7 @@ for(const route of ['PREMIUM_POPUP','PREMIUM_DIRECT'])test(route+' com webhook e
   Object.assign(env,{CAKTO_WEBHOOK_SECRET:secret,CAKTO_MERCHANT_ID:'shop',
     ['CAKTO_'+route+'_PRODUCT_ID']:'product',['CAKTO_'+route+'_OFFER_ID']:'offer'})
   let order
-  const provider={checkout:o=>{order=o;return 'https://checkout.invalid'},token:'fake',
+  const provider={upgradeProtected:true,checkout:o=>{order=o;return 'https://checkout.invalid'},token:'fake',
     findVerifiedIntent:async()=>order,
     resolveBinding:async()=>({orderId:'o',merchant:'shop',offer:'offer',account:order.account,reference:order.reference}),
     transport:async()=>Response.json({id:'o',currency:'BRL',type:'unique',product:{id:'product'},offer_type:'main',

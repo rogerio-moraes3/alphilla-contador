@@ -1,13 +1,13 @@
 import { enabled, statusLabel, premium } from './access.js'
 import { $, icon, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
-import { PLATFORMS, localDate, day, getPrefs, savePrefs } from './db.js'
+import { unit, PLATFORMS, localDate, day, getPrefs, savePrefs } from './db.js'
 
 const sections = {
   ...(enabled ? {account:'Acesso e planos'} : {}),
   ...(enabled ? {records:'Recordes e compartilhamento'} : {}),
   shifts:'Jornada', goals:'Meta diária', history:'Histórico e pesquisa', editor:'Editar lançamentos',
-  platforms:'Plataformas e filtros', backup:'Backup e exportação'
+  platforms:'Minhas plataformas', profile:'Como você trabalha?', backup:'Backup e exportação', help:'Ajuda e suporte'
 }
 let direct = '', onRefresh
 window.addEventListener('accesschange', () => {
@@ -71,7 +71,7 @@ function menu() {
     })
   } else note.textContent = 'Este navegador não oferece acesso offline.'
 }
-export function refreshReport() { if (direct && !document.hidden) onRefresh?.() }
+export function refreshReport() { if (!document.hidden) onRefresh?.() }
 export function openSettings(ctx, kind) {
   $('admin').classList.toggle('quick',!!kind)
   direct = kind
@@ -131,7 +131,12 @@ async function navigate(key) {
   $('content').replaceChildren(root)
   $('page-title').textContent = direct && key!=='account' ? (direct === 'ride' ? 'Receitas' : 'Despesas') : sections[key]
   window.scrollTo(0,0)
-  if (key==='records') {
+  if(key==='help'){
+    const m=await import('./help.js')
+    if(root.isConnected)m.help(root,context,()=>navigate('account'))
+    return
+  }
+  if(key==='records') {
     if (!premium()) {
       root.innerHTML='<section class="stack panel"><h2>Disponível no Premium e no teste ativo</h2><button class="primary">Acesso e planos</button></section>'
       root.querySelector('button').onclick=()=>navigate('account').catch(context.report)
@@ -159,7 +164,10 @@ async function navigate(key) {
     if (key === 'goals') {
       const { goal } = await day()
       if (root.isConnected) goalsPage(root,goal)
-    } else platformsPage(root,prefs)
+    } else if(key==='profile'||key==='platforms'){
+      const m=await import('./platforms.js')
+      if(root.isConnected)m.open(root,prefs,key,save,()=>navigate('history'))
+    }
   }
 }
 async function save(patch) {
@@ -175,10 +183,10 @@ async function save(patch) {
 function goalsPage(root,goal) {
   root.innerHTML = `<form id="goals-form" class="panel stack" autocomplete="off">
     <label>Meta principal<select id="goal-type">
-      <option value="rides">Quantidade de corridas</option>
+      <option value="rides">Quantidade de ${unit(true)}</option>
       <option value="revenue">Faturamento em reais</option>
     </select></label>
-    <label>Quantidade de corridas<input id="goal-rides" type="number" inputmode="numeric" min="1" max="9999" required value="${goal.rides}"></label>
+    <label>Quantidade de ${unit(true)}<input id="goal-rides" type="number" inputmode="numeric" min="1" max="9999" required value="${goal.rides}"></label>
     <label>Faturamento (R$)<input id="goal-revenue" inputmode="decimal" required value="${(goal.revenue/100).toFixed(2).replace('.',',')}"></label>
     <p class="muted" id="goal-note"></p>
     <button class="primary" id="save-goal">Salvar meta</button></form>`
@@ -187,7 +195,7 @@ function goalsPage(root,goal) {
   type.onchange = () => {
     $('goal-note').textContent = type.value === 'revenue'
       ? 'A meta usa o faturamento bruto e ativa o registro de valores. Despesas não reduzem o progresso.'
-      : 'Todas as corridas do dia contam para a meta, inclusive as que estão sem valor informado.'
+      : 'Todos os registros do dia contam para a meta, inclusive as que estão sem valor informado.'
   }
   type.onchange()
   $('goals-form').onsubmit = event => {
@@ -196,22 +204,5 @@ function goalsPage(root,goal) {
     if (!revenue) return context.notify('Informe uma meta de faturamento maior que zero.')
     save({ goalType:type.value, rides:Number($('goal-rides').value), revenue,
       ...(type.value === 'revenue' ? {values:true} : {}) })
-  }
-}
-function platformsPage(root, prefs) {
-  root.innerHTML = `<div class="stack">
-    <div class="panel">
-      <h3>Exibir na tela principal</h3>
-      ${PLATFORMS.map((p,i) => `<label class="check brand-${i}">${p}<input type="checkbox" role="switch" value="${p}" ${prefs.hidden.includes(p) ? '' : 'checked'}></label>`).join('')}
-      <p class="muted">Ocultar uma plataforma mantém as corridas e os valores nos totais.</p>
-    </div>
-    <button class="primary" id="save-platforms">Salvar plataformas</button>
-    <button class="secondary" id="filters">Filtrar o histórico</button>
-  </div>`
-  $('save-platforms').onclick = () => save({hidden:[...root.querySelectorAll('input:not(:checked)')].map(box => box.value)})
-  $('filters').onclick = async () => {
-    await navigate('history')
-    const filter = document.querySelector('.hist-filters')
-    if (filter) filter.open = true
   }
 }

@@ -34,11 +34,17 @@ with Popen(['node','tests/pages-fixture.mjs'],stdout=PIPE,text=True) as proc:
                 go_home(p)
                 ctx.set_offline(True)
                 times=[]
+                p.add_init_script('''new MutationObserver((_,obs)=>{
+                  if(document.querySelector('#home:not([inert]) [data-plus]')){
+                    window.readyAt=performance.now()
+                    obs.disconnect()
+                  }
+                }).observe(document,{subtree:true,attributes:true,attributeFilter:['inert']})''')
                 for i in range(5):
                     p.reload()
                     ready(p)
                     allowed(p,True)
-                    times.append(p.evaluate('performance.now()'))
+                    times.append(p.evaluate('window.readyAt'))
                 print('Reabertura offline licenciada (ms)',stats(times))
                 calls=[]
                 p.on('request',lambda r:calls.append(r.url) if '/api/' in r.url else None)

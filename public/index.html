@@ -4,15 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="theme-color" content="#121212">
-  <meta name="description" content="Registre corridas e despesas, confira o saldo e acompanhe sua meta diária. Funciona offline.">
+  <meta name="description" content="Registre corridas, entregas e despesas, confira o saldo e acompanhe sua meta diária. Funciona offline.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="apple-mobile-web-app-title" content="Alphilla Contador">
+  <meta name="application-name" content="Alphilla Contador">
   <title>Alphilla Contador</title>
   <link rel="icon" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="modulepreload" href="./db.js">
+  <link rel="modulepreload" href="./ui.js">
+  <link rel="modulepreload" href="./access.js">
   <script type="module" src="./theme.js" blocking="render"></script>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./history.css">
@@ -21,11 +26,12 @@
 <body>
   <main id="home" inert>
     <header class="brand">
-      <svg class="car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 15v-3l2-3 2-5h10l2 5 2 3v6H3zM5 9h14M5 9 2.7 7.6M19 9l2.3-1.4M6 13h2m8 0h2M5 18v2m14-2v2"/>
-      </svg>
+<svg class="car" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 82" fill="#a3e635">
+<path fill-rule="evenodd" d="M56 4Q33 4 28 7Q24 9 15 29L5 27Q1 27 2 33L10 37Q5 42 5 51L6 73Q6 78 11 78H20Q24 78 24 73V70H88V73Q88 78 92 78H101Q106 78 106 73L107 51Q107 42 102 37L110 33Q111 27 107 27L97 29Q88 9 84 7Q79 4 56 4ZM21 31Q28 14 32 13Q56 10 80 13Q84 14 91 31Q56 28 21 31ZM12 41L30 45L36 53L19 51Q12 50 12 41ZM100 41L82 45L76 53L93 51Q100 50 100 41ZM30 64L38 57H74L82 64Z"/>
+<path class="led" fill="#fff" d="M15 44l14 3 2 3-11-1q-4-1-5-5m82 0-14 3-2 3 11-1q4-1 5-5"/>
+</svg>
       <div>
-        <h1>Alphilla<br>Contador</h1>
+        <h1>Alphilla Contador</h1>
         <p id="date"></p>
       </div>
       <button id="settings" aria-label="Configurações"></button>
@@ -60,7 +66,7 @@
         <progress aria-label="Progresso da meta diária" id="bar" max="100" value="0"></progress>
         <p><span id="percentage"></span> da meta diária</p>
         <span id="remaining"></span>
-        <small id="warning" hidden>Corridas sem valor não contam na meta em reais.</small>
+        <small id="warning" hidden>Registros sem valor não contam na meta em reais.</small>
       </article>
     </section>
     <section id="expense" aria-label="Despesas" hidden>
@@ -101,6 +107,12 @@
       </div>
     </div>
   </dialog>
+  <dialog id="pick"><form method="dialog" class="stack">
+    <h2>Deseja excluir uma corrida ou entrega?</h2>
+    <p>Selecione qual registro deseja corrigir ou excluir.</p>
+    <button class="primary" value="pick">Selecionar registro</button><button value="cancel">Cancelar</button>
+  </form></dialog>
+  <div id="restore-row" hidden role="status"></div>
   <div id="toast" role="status" hidden></div>
   <noscript>Ative o JavaScript para usar o Alphilla Contador.</noscript>
 </body>

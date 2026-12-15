@@ -1,5 +1,36 @@
 // Todos os valores financeiros são centavos inteiros. null = valor não informado.
-export const PLATFORMS = Object.freeze(['99', 'inDrive', 'Uber', 'Particular'])
+export const BASE = Object.freeze(['99', 'inDrive', 'Uber', 'Particular'])
+export const PLATFORMS=[...BASE]
+export const catalog=p=>p.catalog||BASE.map(id=>({id,name:id,color:'',kind:'auto'}))
+let labels=new Map(),profile='driver'
+export function configure(p){
+  const list=catalog(p)
+  labels=new Map(list.map(x=>[x.id,x]))
+  PLATFORMS.splice(0,PLATFORMS.length,...labels.keys())
+  profile=p.profile||'driver'
+}
+export const titleOf=id=>labels.get(id)?.name||id
+export const colorOf=id=>labels.get(id)?.color||''
+export const unit=(many=false)=>profile==='delivery'?(many?'entregas':'entrega'):profile==='both'?(many?'registros':'registro'):(many?'corridas':'corrida')
+export function activity(id){
+  const k=labels.get(id)?.kind
+  return k==='delivery'||k==='driver'||k==='both'?k:profile
+}
+export const typeName=k=>k==='delivery'?'Entrega':k==='both'?'Registro':'Corrida'
+const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s/g,'')
+function checkedCatalog(list){
+  const ids=new Set(),names=new Set()
+  const out=list.map(({id,name,color,kind})=>{
+    check(typeof id==='string'&&(BASE.includes(id)||/^p-[a-f0-9-]{36}$/.test(id))&&!ids.has(id))
+    check(typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=48&&!/[\x00-\x1f]/.test(name))
+    check(!names.has(normalize(name)),'Já existe uma plataforma com esse nome.')
+    check(typeof color==='string'&&(!color||/^#[a-f0-9]{6}$/i.test(color))&&['driver','delivery','both','auto'].includes(kind))
+    ids.add(id);names.add(normalize(name))
+    return {id,name,color,kind}
+  })
+  check(BASE.every(id=>ids.has(id)))
+  return out
+}
 export const defaults = Object.freeze({
   values: false, hidden: Object.freeze([]), goalType: 'rides', rides: 40, revenue: 35000, theme: 'dark'
 })
@@ -43,9 +74,12 @@ function preferences(prefs) {
   // Instalações e backups anteriores à escolha de tema usam o visual original.
   const { values, hidden, theme = defaults.theme } = prefs
   check(theme === 'light' || theme === 'dark', 'Tema inválido.')
+  const list=checkedCatalog(catalog(prefs))
   check(typeof values === 'boolean' && Array.isArray(hidden)
-    && hidden.every(p => PLATFORMS.includes(p)) && new Set(hidden).size === hidden.length)
+    && hidden.every(p => list.some(x=>x.id===p)) && new Set(hidden).size === hidden.length)
   const result = { values, hidden: [...hidden], theme, ...goalFields(prefs) }
+  if(prefs.catalog)result.catalog=list
+  if(prefs.profile){check(['driver','delivery','both'].includes(prefs.profile));result.profile=prefs.profile}
   if (prefs.schedule !== undefined) {
     const {enabled, start, end} = prefs.schedule
     const valid = t => typeof t === 'string' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t)
@@ -54,19 +88,20 @@ function preferences(prefs) {
   }
   return result
 }
-function validateEntry({ id, type, platform, amount, description, date, time, created }) {
+function validateEntry({ id, type, platform, amount, description, date, time, created, activity:kind }, ids=PLATFORMS) {
   check(typeof id === 'string' && /^[\w-]{1,128}$/.test(id) && integer(created, 0, LAST_MS))
   check(validDate(date) && typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(time),
     'Confira a data e o horário.')
   check(typeof description === 'string' && description.length <= 4096, 'Descrição inválida ou muito longa.')
   if (type === 'ride') {
-    check(PLATFORMS.includes(platform), 'Plataforma inválida.')
+    check(ids.includes(platform), 'Plataforma inválida.')
     check(amount === null || integer(amount, 0, 999999999), 'Valor da corrida inválido.')
   } else {
     check(type === 'expense' && platform === '')
     check(integer(amount, 1, 999999999), 'Informe uma despesa maior que zero.')
   }
-  return { id, type, platform, amount, description, date, time, created }
+  check(kind===undefined||['delivery','both','driver'].includes(kind))
+  return { id, type, platform, amount, description, date, time, created,...(kind?{activity:kind}:{}) }
 }
 
 let connection
@@ -150,11 +185,12 @@ export async function init() {
 }
 export const getPrefs = () => run(['settings'], false, ({ settings }) => prefsOf(settings))
 export function savePrefs(patch) {
-  if (['goalType','rides','revenue','schedule'].some(key => key in patch)) requireWrite()
+  if (['goalType','rides','revenue','schedule','catalog','profile'].some(key => key in patch)) requireWrite()
   const date = localDate()
   return run(['settings', 'goals'], true, async ({ settings, goals }) => {
     const old = await prefsOf(settings)
     const next = preferences({ ...old, ...patch })
+    if (patch.catalog) check(catalog(old).every(item=>next.catalog?.some(x=>x.id===item.id)), 'Lista alterada. Reabra as plataformas.')
     if (next.goalType === 'revenue' && old.goalType !== 'revenue') next.values = true
     settings.put(next, 'prefs')
     if (['goalType', 'rides', 'revenue'].some(key => key in patch)) {
@@ -208,6 +244,8 @@ export function putEntry(input, expected) {
       created: previous?.created ?? await reserve(settings, 1)
     }
     if (typeof row.time === 'string' && row.time.length === 5) row.time += ':00'
+    if(row.type==='ride'&&(!previous||previous.platform!==row.platform))row.activity=activity(row.platform)
+    if(row.type==='ride'&&!BASE.includes(row.platform))check(catalog(await prefsOf(settings)).some(p=>p.id===row.platform),'Plataforma alterada. Atualize a tela.')
     const entry = validateEntry(row)
     await snapshot(stores, entry.date)
     if (previous) entries.put(entry)
@@ -221,6 +259,16 @@ export function removeEntry(id, expected) {
     if (expected) check(JSON.stringify(await read(entries.get(id))) === JSON.stringify(expected),
       'Registro alterado. Volte e confira antes de excluir.')
     await read(entries.delete(id))
+  })
+}
+export function restoreEntry(entry){
+  requireWrite()
+  return run(ALL,true,async stores=>{
+    const prefs=await prefsOf(stores.settings)
+    const known=catalog(prefs).map(x=>x.id)
+    const rows=(Array.isArray(entry)?entry:[entry]).map(x=>validateEntry(x,known))
+    for(const date of new Set(rows.map(row=>row.date)))await snapshot(stores,date)
+    for(const row of rows)stores.entries.add(row)
   })
 }
 function platformRange(date, platform) {
@@ -237,14 +285,18 @@ export function undoRide(date, platform) {
     return cursor.value
   })
 }
-export function setCount(date, platform, count, expectedIds) {
+export function setCount(date, platform, count, expectedIds, expectedRows) {
   requireWrite()
   const keyRange = platformRange(date, platform)
   check(integer(count, 0, 9999), 'Informe uma quantidade de 0 a 9.999.')
   const time = localTime()
   return run(ALL, true, async stores => {
     const { entries, settings } = stores
-    const ids = await read(entries.index('platformDate').getAllKeys(keyRange))
+    if(!BASE.includes(platform))check(catalog(await prefsOf(settings)).some(p=>p.id===platform),'Atualize as plataformas.')
+    const index=entries.index('platformDate')
+    const rows=expectedRows && (await read(index.getAll(keyRange))).reverse()
+    if(rows)check(JSON.stringify(rows)===JSON.stringify(expectedRows),'Registros alterados. Confira novamente.')
+    const ids=rows?rows.map(x=>x.id).reverse():await read(index.getAllKeys(keyRange))
     if (expectedIds) {
       const existing = new Set(expectedIds)
       check(ids.length === existing.size && ids.every(id => existing.has(id)),
@@ -255,7 +307,7 @@ export function setCount(date, platform, count, expectedIds) {
       await snapshot(stores, date)
       const created = await reserve(settings, delta)
       for (let i = 0; i < delta; i++) {
-        entries.add({ id: crypto.randomUUID(), type: 'ride', platform, date, time,
+        entries.add({ id: crypto.randomUUID(), type: 'ride', platform, date, time, activity:activity(platform),
           amount: null, description: '', created: created + i })
       }
     } else {
@@ -331,13 +383,15 @@ export function validateBackup(obj) {
       return { date, ...goalFields(item) }
     })
     const ids = new Set()
+    const prefs=preferences(obj.prefs)
+    const known=catalog(prefs).map(x=>x.id)
     const entries = obj.entries.map(item => {
-      const entry = validateEntry(item)
+      const entry = validateEntry(item,known)
       check(!ids.has(entry.id) && dates.has(entry.date))
       ids.add(entry.id)
       return entry
     })
-    const result = { app: NAME, version: FORMAT, exportedAt, start, end, entries, goals, prefs: preferences(obj.prefs) }
+    const result = { app: NAME, version: FORMAT, exportedAt, start, end, entries, goals, prefs }
     if ('shifts' in obj) {
       check(Array.isArray(obj.shifts))
       result.shifts = obj.shifts.map(validateShift)
@@ -384,6 +438,9 @@ export function restore(obj, expected) {
       stores.settings.clear()
       stores.settings.put(prefs, 'prefs')
     } else {
+      const current=await prefsOf(stores.settings), list=catalog(current)
+      const added=catalog(prefs).filter(x=>!list.some(y=>y.id===x.id))
+      if(added.length)stores.settings.put(preferences({...current,catalog:[...list,...added]}),'prefs')
       // Arquivo parcial mantém as preferências e todos os dias fora do período.
       const keyRange = bounds(start, end)
       const ids = await read(stores.entries.index('date').getAllKeys(keyRange))
@@ -406,13 +463,14 @@ function quoted(value) {
   return '"' + safe.replaceAll('"', '""') + '"'
 }
 const decimal = cents => cents == null ? '' : Math.floor(cents / 100) + ',' + pad(cents % 100)
-export function toCSV({ entries, goals }) {
+export function toCSV({ entries, goals, prefs={} }) {
+  const names=new Map(catalog(prefs).map(x=>[x.id,x.name]))
   const byDate = new Map(goals.map(g => [g.date, g]))
   const lines = ['Data;Hora;Tipo;Plataforma;Valor (R$);Descrição;Meta de corridas;Meta de faturamento (R$);ID']
   for (const e of entries) {
     const goal = byDate.get(e.date)
-    lines.push([e.date.split('-').reverse().join('/'), e.time, e.type === 'ride' ? 'Corrida' : 'Despesa',
-      e.platform, decimal(e.amount), quoted(e.description), goal?.goalType === 'rides' ? goal.rides : '',
+    lines.push([e.date.split('-').reverse().join('/'), e.time, e.type === 'ride' ? typeName(e.activity) : 'Despesa',
+      BASE.includes(e.platform)&&names.get(e.platform)===e.platform?e.platform:quoted(names.get(e.platform)||e.platform), decimal(e.amount), quoted(e.description), goal?.goalType === 'rides' ? goal.rides : '',
       goal?.goalType === 'revenue' ? decimal(goal.revenue) : '', quoted(e.id)].join(';'))
   }
   return '\uFEFF' + lines.join('\r\n') + '\r\n'

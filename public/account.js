@@ -35,9 +35,7 @@ export function openAccount(root,ctx) {
   function plansPage(info) {
     if (info.invalid || (info.state.endsWith('_LIFETIME') && !info.active)) return ''
     if (info.state === 'PREMIUM_LIFETIME') return ''
-    if (info.state === 'BASIC_LIFETIME') return panel(`<h3>Mudar de plano</h3>
-      <p>Upgrade em pagamento único para quem possui Basic ativo.</p>
-      ${button('upgrade','Premium por ' + money(prices.BASIC_TO_PREMIUM),'primary')}`)
+    if (info.state === 'BASIC_LIFETIME') return panel('<p>Upgrade para Premium temporariamente indisponível.</p>')
     if (selection) return panel(`<h3>Você escolheu Basic</h3>
       <p>Quer trocar pelo Premium por ${money(prices.PREMIUM_POPUP)} no total? A oferta substitui o Basic.</p><p>Inclui recordes e compartilhamento de desempenho.</p>
       ${button('offer','Premium por ' + money(prices.PREMIUM_POPUP),'primary')}
@@ -50,7 +48,9 @@ export function openAccount(root,ctx) {
   function draw(){
     if(!page.isConnected){activeView=null;return}
     const info=view()
-    page.innerHTML=note+(message?`<p role="status">${escapeHTML(message)}</p>`:'')+details(info)+plansPage(info)
+    const state=({open:'Aguardando confirmação',pending:'Pagamento pendente',approved:'Pagamento confirmado',failed:'Pagamento não concluído',refunded:'Reembolsado',chargeback:'Pagamento contestado'})[info.lastIntent?.state]
+    const status=state?panel('<p>'+state+' · '+money(info.lastIntent.amount)+'</p>'):''
+    page.innerHTML=note+status+(message?`<p role="status">${escapeHTML(message)}</p>`:'')+details(info)+plansPage(info)
   }
   activeView=()=>{if(!busy&&!page.querySelector('details[open]'))draw()}
   async function createIntent(route){
@@ -72,7 +72,7 @@ export function openAccount(root,ctx) {
     if (action === 'offer') return createIntent('PREMIUM_POPUP')
     if (action === 'decline') return createIntent('BASIC_DIRECT')
     if (action === 'premium') return createIntent('PREMIUM_DIRECT')
-    if (action === 'upgrade') return createIntent('BASIC_TO_PREMIUM')
+
   }
   page.onclick = async event => {
     const el = event.target.closest('button')

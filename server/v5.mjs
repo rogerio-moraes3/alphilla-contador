@@ -29,7 +29,8 @@ async function grant(env,row,now,session){
     lease=body+'.'+sign('sha256',Buffer.from(body),{key:env.SIGNING_PEM.replaceAll('\\n','\n'),
       dsaEncoding:'ieee-p1363'}).toString('base64url')
   }
-  return reply({account,trial_end,state,lease,server_now:now,dev:false},200,session)
+  const lastIntent=await sql(env.DB,'SELECT route,amount,state FROM purchases WHERE account=? ORDER BY created DESC,rowid DESC LIMIT 1',account).first()
+  return reply({lastIntent,account,trial_end,state,lease,server_now:now,dev:false},200,session)
 }
 
 // A permissão de criar um pedido depende da oferta ou da compra Basic nesta instalação.
@@ -54,10 +55,11 @@ export async function settle(db,{r,provider,status}){
   if(!r||!provider||!['approved','failed','pending','refunded','chargeback'].includes(status))return {state:'review'}
   const row=await sql(db,`UPDATE OR IGNORE purchases SET provider=?,state=?
     WHERE reference=? AND (provider IS NULL OR provider=?)
-    AND (state IN ('open','pending') OR (state='approved' AND ? IN ('refunded','chargeback')))
+    AND (state IN ('open','pending') OR
+      (state='failed' AND ?='approved' AND NOT EXISTS(SELECT 1 FROM paid b WHERE b.account=purchases.account AND (b.route!='BASIC_DIRECT' OR purchases.route!='BASIC_TO_PREMIUM'))) OR (state='approved' AND ? IN ('refunded','chargeback')))
     AND (?!='approved' OR route!='BASIC_TO_PREMIUM' OR EXISTS(
       SELECT 1 FROM paid b WHERE b.account=purchases.account AND b.reference=purchases.base_ref AND b.route='BASIC_DIRECT'))
-    RETURNING state`,provider,status,r,provider,status,status).first()
+    RETURNING state`,provider,status,r,provider,status,status,status).first()
   return row || await sql(db,'SELECT state FROM purchases WHERE reference=? AND provider=?',r,provider).first() || {state:'review'}
 }
 
@@ -111,9 +113,15 @@ export async function api(request,env,provider=null,now=Date.now()){
   }
   if(path==='intent'){
     if(!provider)return denied('Homologação sem cobrança. Checkout desativado.')
+    if(data.route==='BASIC_TO_PREMIUM'&&provider.upgradeProtected!==true)return denied('Upgrade indisponível.')
     const order=await reserve(db,row,data,now)
     if(!order)return denied('Confira o plano ou o pedido pendente.')
-    const url=await provider.checkout(order)
+    let url
+    try{url=await provider.checkout(order)}
+    catch{
+      await sql(db,"UPDATE purchases SET state='failed' WHERE reference=? AND state='open' AND provider IS NULL",order.reference).run()
+      return denied('Checkout indisponível.')
+    }
     return reply({route:order.route,amount:order.amount,currency:'BRL',url})
   }
   return denied()

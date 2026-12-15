@@ -63,6 +63,13 @@ with sync_playwright() as playwright, TemporaryDirectory() as directory:
       const older = await db.putEntry({...ride, time:'11:00'})
       check((await db.undoRide(d,'99')).amount===38,'ordem de horário')
       await fail(()=>db.setCount(d,'99',2,['other']), 'alteração concorrente')
+      const full=(await db.day(d)).entries
+      await fail(()=>db.setCount(d,'99',2,null,[{...full[0],amount:987},...full.slice(1)]),'edição concorrente')
+      await db.setCount(d,'99',2,null,full)
+      await fail(()=>db.restoreEntry(full),'desfazer parcialmente duplicado')
+      check((await db.day(d)).entries.length===2,'restauração atômica')
+      await db.restoreEntry(full.slice(0,-2))
+      check(JSON.stringify((await db.day(d)).entries)===JSON.stringify(full),'desfazer ajuste')
       await db.setCount(d,'99',2,(await db.day(d)).entries.map(e=>e.id))
       check((await db.day(d)).entries[1].id===older.id,'corrigir quantidade')
       await db.setCount(d,'Particular',8)

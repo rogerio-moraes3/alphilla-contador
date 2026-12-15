@@ -6,7 +6,7 @@ import math
 import hashlib
 from smoke import *
 
-BASE="4a200b3"
+BASE="ba5ceb0"
 N=5
 
 def base_files():
@@ -62,7 +62,7 @@ def benchmark(browser,files):
                     print(paths,page.evaluate("async () => (await navigator.serviceWorker.getRegistrations()).map(x=>[x.scope,x.installing?.state,x.active?.state,x.waiting?.state])"),page.url)
                     raise
                 shell=sum(len(files[p]) for p in paths)
-                assert set(paths)==set(files)-{'lease.js','account.js','records.js','challenge.js','plans.js'}
+                assert set(paths)==set(files)-{'lease.js','account.js','records.js','challenge.js','plans.js','pdf.js'}
                 if 'access.js' in files:
                     assert not set(r[0] for r in boot)&{'history.js','settings.js','shifts.js','backup.js'}
                 logs=len(paths)
@@ -113,4 +113,4 @@ if __name__=='__main__':
         browser.close()
     folder=Path('evidence')
     folder.mkdir(exist_ok=True)
-    (folder/'v5.json').write_text(json.dumps(output,indent=2)+'\n',encoding='utf-8')
+    (folder/'v6.json').write_text(json.dumps(output,indent=2)+'\n',encoding='utf-8')

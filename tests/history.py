@@ -19,7 +19,7 @@ def page_setup(browser):
     for path in ["style.css", "history.css"]:
         page.route(URL + path, lambda r: r.fulfill(content_type="text/css", path=PUBLIC / r.request.url.split("/")[-1]))
     page.route(URL, lambda r: r.fulfill(content_type="text/html", body=FRAME))
-    for path in ["history.js", "db.js", "ui.js"]:
+    for path in ["history.js", "db.js", "ui.js", "access.js"]:
         page.route(URL + path, lambda r: r.fulfill(content_type="text/javascript", path=PUBLIC / r.request.url.split("/")[-1]))
     page.goto(URL)
     page.evaluate("""async () => {
@@ -30,7 +30,7 @@ def page_setup(browser):
       window.answer = false
       window.confirmations = []
       const ctx = {
-        changed() {}, notify() {},
+        changed() {}, notify() {}, undo() {},
         async confirm(text) { confirmations.push(text); return answer },
         setBack(fn) { window.goBack = fn }
       }

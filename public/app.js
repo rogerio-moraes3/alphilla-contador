@@ -1,4 +1,4 @@
-import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs, setWritePolicy } from './db.js'
+import { PLATFORMS, localDate, day, getPrefs, putEntry, configure, BASE, unit, activity, typeName, titleOf, colorOf, restoreEntry, savePrefs, setWritePolicy } from './db.js'
 import { cloud, canWrite, initAccess, premium } from './access.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
@@ -34,6 +34,21 @@ function notify(message) {
   $('toast').hidden = false
   toastTimer = setTimeout(() => { $('toast').hidden = true }, 3200)
 }
+function undo(data){
+  const rows=Array.isArray(data)?data:[data], entry=rows[0]
+  const bar=$('restore-row'),button=document.createElement('button')
+  button.textContent='DESFAZER'
+  bar.replaceChildren(rows.length>1?rows.length+' registros excluídos — '+titleOf(entry.platform):'Registro excluído — '+(titleOf(entry.platform)||'Despesa')+' — '+(entry.amount==null?'sem valor':money(entry.amount)),button)
+  bar.hidden=false
+  const hide=()=>{if(button.isConnected){bar.hidden=true;bar.replaceChildren()}}
+  const timer=setTimeout(hide,10000)
+  button.onclick=async()=>{
+    if(button.disabled)return
+    button.disabled=true
+    try{await restoreEntry(rows);clearTimeout(timer);hide();await changed();admin?.refreshReport();notify('Registro restaurado.')}
+    catch(e){report(e);button.disabled=false}
+  }
+}
 function report(error) {
   console.error(error)
   notify(error.name === 'Error' ? error.message : 'Falha no armazenamento local. Confira o espaço disponível e tente de novo.')
@@ -41,17 +56,33 @@ function report(error) {
 function prepare() {
   $('settings').innerHTML = icon('gear')
   $('back').innerHTML = icon('back')
-  for (const [i,name] of PLATFORMS.entries()) {
+}
+let layoutKey
+function buildCards(){
+  const key=JSON.stringify([prefs.catalog,prefs.profile])
+  if(layoutKey===key)return
+  layoutKey=key
+  configure(prefs)
+  cards.clear()
+  $('cards').replaceChildren()
+  for (const name of PLATFORMS) {
+    const i=BASE.indexOf(name)
     const card = document.createElement('article')
     card.className = 'platform panel'
     card.innerHTML = `<div><span class="platform-name brand-${i}">${name}</span><small hidden></small></div>
       <button data-minus="${name}" aria-label="Remover última corrida de ${name}">${icon('minus')}</button>
       <strong data-count="${name}" aria-live="polite"></strong>
       <button data-plus="${name}" aria-label="Adicionar corrida de ${name}">${icon('plus')}</button>`
+    const text=card.querySelector('span')
+    text.textContent=titleOf(name)
+    text.classList.toggle('long',text.textContent.length>10)
+    text.style.color=colorOf(name)
+    card.querySelector('[data-minus]').ariaLabel='Corrigir ou excluir registro de '+titleOf(name)
+    card.querySelector('[data-plus]').ariaLabel='Adicionar '+unit()+' de '+titleOf(name)
     cards.set(name, card)
     $('cards').append(card)
   }
-  $('cards').insertAdjacentHTML('beforeend','<p id="empty" class="panel empty" hidden>Ative uma plataforma em Configurações para registrar corridas.</p>')
+  $('cards').insertAdjacentHTML('beforeend','<p id="empty" class="panel empty" hidden>Ative uma plataforma em Configurações para começar.</p>')
 }
 function render({ entries, goal }, date) {
   if (date !== displayedDate || (dayEmpty && entries.length)) setTimeout(scheduleCopy,3500)
@@ -61,11 +92,13 @@ function render({ entries, goal }, date) {
   currentGoal = goal
   const dow = weekday.format(new Date(date + 'T12:00:00'))
   $('date').textContent = brDate(date) + ' · ' + dow[0].toUpperCase() + dow.slice(1)
+  buildCards()
   const totals = Object.fromEntries(PLATFORMS.map(p => [p,{count:0, amount:0}]))
   let count = 0, income = 0, spent = 0, expenses = 0
   for (const e of entries) {
     if (e.type === 'ride') {
       count++
+      totals[e.platform]??={count:0,amount:0}
       totals[e.platform].count++
       totals[e.platform].amount += e.amount ?? 0
       income += e.amount ?? 0
@@ -96,8 +129,8 @@ function render({ entries, goal }, date) {
   const target = goal[goal.goalType]
   const rate = n * 100 / target
   $('goal').classList.toggle('revenue',financial)
-  $('goal-label').textContent = financial ? 'Meta de faturamento' : 'Total de corridas hoje'
-  $('rides-today').textContent = financial ? count + (count === 1 ? ' corrida' : ' corridas') : ''
+  $('goal-label').textContent = financial ? 'Meta de faturamento' : 'Total de '+unit(true)+' hoje'
+  $('rides-today').textContent = financial ? count+' '+unit(count!==1) : ''
   $('current').textContent = financial ? money(income) : count
   $('target').textContent = financial ? money(target) : target
   $('percentage').textContent = percent.format(n < target ? Math.min(rate,99.9) : rate) + '%'
@@ -108,7 +141,7 @@ function render({ entries, goal }, date) {
   } else {
     const left = target - n
     $('remaining').innerHTML = financial ? 'Faltam <b>' + money(left) + '</b>' :
-      left === 1 ? 'Falta <b>1</b> corrida' : 'Faltam <b>' + left + '</b> corridas'
+      left === 1 ? 'Falta <b>1</b> '+unit() : 'Faltam <b>' + left + '</b> '+unit(true)
   }
   renderMode()
 }
@@ -120,6 +153,7 @@ function renderMode() {
     card.hidden = prefs.hidden.includes(name)
     card.querySelector('small').hidden = !prefs.values
   }
+  $('cards').classList.toggle('extra',PLATFORMS.length-prefs.hidden.length>4)
   $('empty').hidden = prefs.hidden.length !== PLATFORMS.length
   $('warning').hidden = prefs.values || currentGoal?.goalType !== 'revenue'
 }
@@ -163,8 +197,14 @@ function switchTab(income) {
   checkDate()
 }
 function rideForm(platform) {
-  $('platform').textContent = platform
-  $('platform').className = 'brand-' + PLATFORMS.indexOf(platform)
+  $('platform').textContent = titleOf(platform)
+  $('platform').dataset.id=platform
+  $('platform').style.color=colorOf(platform)
+  const noun=typeName(activity(platform)).toLowerCase()
+  $('ride').querySelector('h2').firstChild.nodeValue=(noun==='registro'?'Novo ':'Nova ')+noun+' '
+  $('ride').querySelector('label').firstChild.nodeValue='Valor (R$)'
+  $('save-ride').textContent='Salvar '+noun
+  $('platform').className = 'brand-' + BASE.indexOf(platform)
   $('register').hidden = true
   $('ride').hidden = false
   $('ride-amount').focus({preventScroll:true})
@@ -201,7 +241,15 @@ $('cards').onclick = event => {
   if (!button || !writable()) return
   const { plus, minus } = button.dataset
   if (plus && prefs.values) return rideForm(plus)
-  const operation = minus ? undoRide(localDate(),minus) : putEntry({type:'ride',platform:plus,amount:null})
+  if(minus){
+    const dlg=$('pick')
+    if(dlg.open)return
+    dlg.returnValue=''
+    dlg.onclose=()=>{if(dlg.returnValue==='pick')showAdmin('ride',minus)}
+    dlg.showModal()
+    return
+  }
+  const operation = putEntry({type:'ride',platform:plus,amount:null})
   operation.then(changed).catch(report)
 }
 document.querySelector('.switch').onclick = event => {
@@ -214,11 +262,11 @@ document.querySelector('.switch').onclick = event => {
   savePrefs({ values }).then(changed).catch(err => { report(err); checkDate(true) })
 }
 $('cancel-ride').onclick = resetRide
-$('no-value').onclick = () => saveForm($('ride'), {type:'ride',platform:$('platform').textContent,amount:null})
+$('no-value').onclick = () => saveForm($('ride'), {type:'ride',platform:$('platform').dataset.id,amount:null})
 $('ride').onsubmit = event => {
   event.preventDefault()
   const amount = readAmount($('ride-amount'), false)
-  if (amount !== null) saveForm($('ride'), {type:'ride',platform:$('platform').textContent,amount})
+  if (amount !== null) saveForm($('ride'), {type:'ride',platform:$('platform').dataset.id,amount})
 }
 $('spend').onsubmit = event => {
   event.preventDefault()
@@ -234,20 +282,21 @@ const install = { prompt:null }
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault()
   install.prompt = event
+  if($('now'))$('now').hidden=false
   if ($('install')) $('install').hidden = false
 })
 window.addEventListener('appinstalled', () => {
   install.prompt = null
   if ($('install')) $('install').hidden = true
 })
-async function showAdmin(reportType = '') {
+async function showAdmin(reportType = '',filter='') {
   if (pendingForm || opening) return
   opening = true
   try {
     admin ??= await import('./settings.js')
     if (pendingForm || !$('admin').hidden) return
     history.pushState({settings:true},'')
-    admin.openSettings({notify,changed,report,install,close:() => history.back()},reportType)
+    admin.openSettings({filter,undo,notify,changed,report,install,close:() => history.back()},reportType)
   } catch { notify('Configurações indisponíveis. Verifique o cache offline e tente novamente.') }
   finally { opening = false }
 }
@@ -271,10 +320,14 @@ document.addEventListener('visibilitychange', () => admin?.refreshReport())
 setInterval(() => { if (!document.hidden) checkDate() },1000)
 prepare()
 try {
-  ;[prefs] = await Promise.all([init(),initAccess().catch(report)])
-  applyTheme(prefs.theme)
-  await refresh()
+  await Promise.all([refresh(true),initAccess().catch(report)])
+  navigator.storage?.persist?.().catch(()=>{})
   $('home').inert = false
+  try{
+    if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches&&!localStorage.getItem('install-guide')){
+      import('./help.js').then(m=>{if($('admin').hidden&&!document.querySelector('dialog[open]'))m.guide(install)}).catch(()=>{})
+    }
+  }catch{}
 } catch (error) {
   console.error(error)
   $('home').inert = false

@@ -1,4 +1,5 @@
-import { PLATFORMS, localDate, localTime, day, range, putEntry, removeEntry, setCount } from './db.js'
+import {premium} from './access.js'
+import { BASE,unit,typeName,titleOf,colorOf,PLATFORMS, localDate, localTime, day, range, putEntry, removeEntry, setCount } from './db.js'
 import { money, parseMoney, escapeHTML, brDate } from './ui.js'
 
 // Aritmética de datas em UTC para não perder dias ao atravessar o horário de verão.
@@ -72,8 +73,9 @@ export function summarize({ entries, goals }, { type = '', platform = '', search
 }
 
 const currency = amount => amount == null ? 'Não informado' : money(amount)
-const platformLabel = p => `<b class="hist-brand hist-p${PLATFORMS.indexOf(p)}">${escapeHTML(p)}</b>`
-const platformOptions = PLATFORMS.map(p => `<option>${escapeHTML(p)}</option>`).join('')
+const platformLabel = p => `<b class="hist-brand hist-p${BASE.indexOf(p)}" style="color:${colorOf(p)}">${escapeHTML(titleOf(p))}</b>`
+const platformOptions = ()=>PLATFORMS.map(p => `<option value="${p}">${escapeHTML(titleOf(p))}</option>`).join('')
+const plural=()=>unit(true)[0].toUpperCase()+unit(true).slice(1)
 const metric = (label, value, color = '') => `<div class="hist-metric"><span>${label}</span><b class="${color}">${value}</b></div>`
 const avgCount = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const avg = (value, days, monetary = true) => !days ? '—' : monetary
@@ -85,38 +87,38 @@ function report(stats, start, end, goals, filtered) {
   const balance = all.revenue - all.expenses
   const goal = days === 1 && goals.find(g => g.date === start)
   const summary = goal ? (goal.goalType === 'rides'
-    ? `${complete.get(start)?.rides || 0} / ${goal.rides} corridas`
+    ? `${complete.get(start)?.rides || 0} / ${goal.rides} ${unit(true)}`
     : `${money(complete.get(start)?.revenue || 0)} / ${money(goal.revenue)}`) : ''
   const averageRow = (label, a, b, monetary) => `<tr><th>${label}</th><td>${avg(a, days, monetary)}</td><td>${avg(b, complete.size, monetary)}</td></tr>`
   return `<section class="panel stack">
     <h3>${days === 1 ? brDate(start) : brDate(start) + ' a ' + brDate(end)}</h3>
     <div class="hist-totals">
-      ${metric('Corridas', all.rides)}
+      ${metric(plural(), all.rides)}
       ${metric('Receitas', money(all.revenue), 'positive')}
       ${metric('Despesas', money(all.expenses), 'negative')}
       ${metric('Saldo', money(balance), balance < 0 ? 'negative' : balance ? 'hist-accent' : 'zero')}
     </div>
-    <table class="hist-table"><thead><tr><th>Plataforma</th><th>Corridas</th><th>Receitas</th></tr></thead>
+    <table class="hist-table"><thead><tr><th>Plataforma</th><th>${plural()}</th><th>Receitas</th></tr></thead>
       <tbody>${PLATFORMS.map(p => `<tr><th>${platformLabel(p)}</th><td>${platforms[p].rides}</td><td>${money(platforms[p].revenue)}</td></tr>`).join('')}</tbody>
     </table>
     <div class="hist-totals">
-      ${metric('Corridas sem valor informado', missing)}
+      ${metric(plural()+' sem valor informado', missing)}
       ${metric('Ticket médio', ticket == null ? '—' : money(ticket))}
       ${metric('Dias com meta atingida', reached)}
       ${goal ? metric(reached ? 'Meta atingida' : 'Meta do dia', summary, reached ? 'hist-accent' : '') : ''}
     </div>
-    <p class="muted hist-note">O ticket médio inclui apenas corridas com valor informado.${filtered ? ' A meta considera todas as corridas do dia, sem filtros.' : ''}</p>
+    <p class="muted hist-note">O ticket médio inclui apenas ${unit(true)} com valor informado.${filtered ? ' A meta considera os registros do dia, sem filtros.' : ''}</p>
   </section>
   ${days === 1 ? '' : `<section class="panel stack">
     <h3>Médias diárias</h3>
     <table class="hist-table">
       <thead><tr><th>Dias</th><th>Corridos<br>(${days})</th><th>Trabalhados<br>(${complete.size})</th></tr></thead>
-      <tbody>${averageRow('Corridas', all.rides, worked.rides, false)}
+      <tbody>${averageRow(plural(), all.rides, worked.rides, false)}
       ${averageRow('Receitas', all.revenue, worked.revenue)}
       ${averageRow('Despesas', all.expenses, worked.expenses)}
       ${averageRow('Saldo', balance, worked.revenue - worked.expenses)}</tbody>
     </table>
-    <p class="muted hist-note">Dias corridos incluem todo o período. Dias trabalhados incluem somente datas com corrida em qualquer plataforma, mesmo antes dos filtros.</p>
+    <p class="muted hist-note">Dias corridos incluem todo o período. Dias trabalhados incluem somente datas com ${unit()} em qualquer plataforma, mesmo antes dos filtros.</p>
   </section>`}`
 }
 
@@ -129,9 +131,10 @@ function renderList(container, rows, edit, page) {
     ${!rows.length ? '<p class="panel muted">Nenhum lançamento encontrado.</p>' :
     `<div class="hist-entries">${visible.map((entry, i) => {
       const expense = entry.type === 'expense'
+      const seq=page.filter?typeName(entry.activity)+' '+(rows.length-start-i)+' · ':''
       const title = expense ? escapeHTML(entry.description || 'Despesa sem descrição') : platformLabel(entry.platform)
       return `<button type="button" data-row="${i}">
-        <span><strong>${title}</strong><small class="muted">${brDate(entry.date)} · ${entry.time.slice(0, 5)}</small></span>
+        <span><strong>${seq}${title}</strong><small class="muted">${brDate(entry.date)} · ${entry.time.slice(0, 5)}</small></span>
         <b class="${expense ? 'negative' : entry.amount == null ? 'muted' : 'positive'}">${currency(entry.amount)}</b>
         <span class="hist-arrow" aria-hidden="true">›</span></button>`
     }).join('')}</div>`}
@@ -141,7 +144,7 @@ function renderList(container, rows, edit, page) {
   container.onclick = event => {
     const button = event.target.closest('button')
     if (!button || button.disabled) return
-    if (button.dataset.row != null) edit(visible[+button.dataset.row])
+    if (button.dataset.row != null) edit(visible[+button.dataset.row], page.filter?rows.length-start-Number(button.dataset.row):null)
     if (button.dataset.step) {
       page.index += +button.dataset.step
       renderList(container, rows, edit, page)
@@ -167,16 +170,16 @@ const filters = `<label>Período<select name="period">
   <option value="day">Dia</option><option value="week">Semana · seg. a dom.</option>
   <option value="month">Mês</option><option value="year">Ano</option>
   <option value="custom">Período personalizado</option></select></label>`
-const moreFilters = `<details class="hist-filters"><summary>Filtros e pesquisa</summary><div class="stack">
+const moreFilters = ()=>`<details class="hist-filters"><summary>Filtros e pesquisa</summary><div class="stack">
   <div class="pair"><label>Tipo<select name="kind">
-    <option value="">Todos</option><option value="ride">Corridas</option><option value="expense">Despesas</option></select></label>
-    <label>Plataforma<select name="platform"><option value="">Todas</option>${platformOptions}</select></label></div>
+    <option value="">Todos</option><option value="ride">${plural()}</option><option value="expense">Despesas</option></select></label>
+    <label>Plataforma<select name="platform"><option value="">Todas</option>${platformOptions()}</select></label></div>
   <label>Descrição da despesa<input type="search" name="query" placeholder="Ex. combustível" autocomplete="off"></label>
   <button type="button" class="secondary" data-action="clear">Limpar filtros</button>
 </div></details>`
-const actions = `<div class="pair"><button type="button" class="primary" data-action="ride">+ Corrida</button>
+const actions = ()=>`<div class="pair"><button type="button" class="primary" data-action="ride">+ ${plural().slice(0,-1)}</button>
   <button type="button" class="secondary" data-action="expense">+ Despesa</button></div>
-  <button type="button" class="secondary" data-action="count">Corrigir quantidade de corridas</button>`
+  <button type="button" class="secondary" data-action="count">Corrigir quantidade de ${unit(true)}</button>`
 
 export function openHistory(root, ctx, kind = '') { return mount(root, ctx, false, kind) }
 export function openEditor(root, ctx) { return mount(root, ctx, true) }
@@ -186,7 +189,7 @@ function mount(root, ctx, editing, kind = '') {
   view.className = 'hist stack'
   view.innerHTML = `<form class="panel stack" autocomplete="off">
     ${editing ? '<h3>Data dos lançamentos</h3>' : filters}
-    <div data-fields></div>${editing ? actions : moreFilters}
+    <div data-fields></div>${editing ? actions() : moreFilters()}
     </form>
     <div class="stack" data-results aria-live="polite"></div>
     <section class="stack" data-list></section>`
@@ -200,11 +203,15 @@ function mount(root, ctx, editing, kind = '') {
     if (kind === 'ride') controls.query.closest('label').hidden = true
     else controls.platform.closest('label').hidden = true
   }
-  const page = { index: 0 }
+  if(ctx.filter){
+    controls.platform.value=ctx.filter
+    form.hidden=true
+  }
+  const page = { index: 0,filter:ctx.filter }
   let anchor = localDate(), end = anchor, period = 'day', followsToday = !!kind
   let bounds, data, request = 0
   const showFields = () => { fields.innerHTML = dateFields(period, anchor, end) }
-  const edit = entry => detail(root, ctx, view, refresh, entry)
+  const edit = (entry,no) => detail(root, ctx, view, refresh, entry,undefined,no)
   function draw() {
     if (!data || !bounds || !view.isConnected) return
     if (editing) {
@@ -222,9 +229,21 @@ function mount(root, ctx, editing, kind = '') {
       results.innerHTML = `<section class="panel stack">
         <h3>${brDate(bounds[0])}${bounds[0] === bounds[1] ? '' : ' a ' + brDate(bounds[1])}</h3>
         ${metric(rides ? 'Receitas' : 'Despesas',money(total),rides ? 'positive' : 'negative')}
-        ${rides ? metric('Corridas', stats.all.rides) + metric('Sem valor informado', stats.missing) : metric('Gastos', stats.rows.length)}
+        ${rides ? metric(plural(), stats.all.rides) + metric('Sem valor informado', stats.missing) : metric('Gastos', stats.rows.length)}
       </section>`
     } else results.innerHTML = report(stats, ...bounds, data.goals, filtered)
+    if(!kind&&premium()){
+      const btn=document.createElement('button')
+      btn.className='secondary'
+      btn.id='report-pdf'
+      btn.textContent='Relatório em PDF'
+      btn.onclick=async()=>{
+        btn.disabled=true
+        try{const pdf=await import('./pdf.js');if(btn.isConnected&&premium())await pdf.show(btn,stats,bounds,ctx)}
+        catch(e){ctx.report(e)}finally{btn.disabled=false}
+      }
+      results.append(btn)
+    }
     renderList(list, stats.rows, edit, page)
   }
   async function refresh(newDate) {
@@ -326,24 +345,24 @@ function mount(root, ctx, editing, kind = '') {
     if (action === 'ride' || action === 'expense') edit({ type: action, date: anchor, time: localTime() })
   }
   showFields()
-  if (kind) {
+  if (ctx.onRefresh) {
     ctx.onRefresh(() => { if (view.isConnected) return refresh() })
   }
   return refresh()
 }
 
-const platformField = `<label>Plataforma<select name="platform">${platformOptions}</select></label>`
+const platformField = ()=>`<label>Plataforma<select name="platform">${platformOptions()}</select></label>`
 function fieldsFor(entry) {
   const ride = entry.type === 'ride'
   if (entry.type === 'count') return `
     <h2>Corrigir quantidade</h2>
     <p class="muted">${brDate(entry.date)}</p>
-    ${platformField}
+    ${platformField()}
     <p data-current></p>
     <label>Nova quantidade<input name="count" type="number" min="0" max="9999" required inputmode="numeric"></label>
-    <p class="muted hist-note">Ao aumentar, serão criadas corridas individuais sem valor informado. Ao diminuir, as corridas mais recentes e seus respectivos valores serão excluídos.</p>`
-  return `<h2>${entry.id ? 'Editar' : 'Nova'} ${ride ? 'corrida' : 'despesa'}</h2>
-    ${ride ? platformField : ''}
+    <p class="muted hist-note">Ao aumentar, serão criados registros individuais sem valor informado. Ao diminuir, os registros mais recentes e seus respectivos valores serão excluídos.</p>`
+  return `<h2>${entry.id ? 'Editar' : 'Nova'} ${ride ? unit() : 'despesa'}</h2>
+    ${ride ? platformField() : ''}
     <label>Valor (R$)${ride ? ' · opcional' : ''}
       <input name="amount" type="text" inputmode="decimal" placeholder="0,00" ${ride ? '' : 'required'}></label>
     ${ride ? '<p class="muted hist-note">Deixe em branco se o valor não foi informado.</p>' :
@@ -361,18 +380,25 @@ function scrollParent(element) {
   return document.scrollingElement
 }
 
-function detail(root, ctx, view, refresh, entry, entries) {
+function detail(root, ctx, view, refresh, entry, entries,no) {
   const scroller = scrollParent(view), previousScroll = scroller.scrollTop
   const form = document.createElement('form')
   form.className = 'hist panel stack'
   form.autocomplete = 'off'
   const count = entry.type === 'count', ride = entry.type === 'ride'
-  const noun = ride ? 'corrida' : 'despesa'
+  const noun = ride ? unit() : 'despesa'
   form.innerHTML = `${fieldsFor(entry)}
     <p role="alert" class="negative" hidden></p>
     <button type="submit" class="primary">${count ? 'Salvar quantidade' : 'Salvar ' + noun}</button>
     <button type="button" class="secondary" data-cancel>Cancelar</button>
     ${entry.id ? `<button type="button" class="danger" data-delete>Excluir ${noun}</button>` : ''}`
+  if(no){
+    form.querySelector('h2').textContent=typeName(entry.activity)+' '+no+' · '+titleOf(entry.platform)+' · '+entry.time.slice(0,5)
+    const submit=form.querySelector('[type=submit]')
+    submit.textContent='Editar valor'
+    form.querySelector('[data-delete]').textContent='Excluir registro'
+    for(const key of ['platform','date','time'])form.elements[key].closest('label').hidden=true
+  }
   const inputs = form.elements
   const error = form.querySelector('[role="alert"]')
   let pending = false, matching
@@ -413,24 +439,25 @@ function detail(root, ctx, view, refresh, entry, entries) {
     let newDate = entry.date
     try {
       if (deleting) {
-        const title = ride ? 'corrida de ' + entry.platform : 'despesa'
+        const title = ride ? typeName(entry.activity)+' '+(no||entry.id.slice(0,8))+' de '+titleOf(entry.platform) : 'despesa'
         const value = entry.amount == null ? 'sem valor informado' : 'de ' + money(entry.amount)
-        if (!await ctx.confirm(`Excluir a ${title} ${value} em ${brDate(entry.date)} às ${entry.time.slice(0, 5)}?`)) return
+        if (!await ctx.confirm(`Excluir ${title} ${value} em ${brDate(entry.date)} às ${entry.time.slice(0, 5)}?`)) return
         await removeEntry(entry.id,entry)
       } else if (count) {
         const next = Number(inputs.count.value), platform = inputs.platform.value
         if (next < matching.length) {
           const removed = matching.slice(0, matching.length - next)
           const total = removed.reduce((sum, row) => sum + (row.amount ?? 0), 0)
-          const text = removed.length === 1 ? 'a corrida mais recente' : 'as ' + removed.length + ' corridas mais recentes'
-          if (!await ctx.confirm(`Excluir ${text} de ${platform} em ${brDate(entry.date)}? A receita será reduzida em ${money(total)}.`)) return
+          const text = removed.length === 1 ? 'o registro mais recente' : 'os ' + removed.length + ' registros mais recentes'
+          if (!await ctx.confirm(`Excluir ${text} de ${titleOf(platform)} em ${brDate(entry.date)}? A receita será reduzida em ${money(total)}.`)) return
         }
-        await setCount(entry.date, platform, next, matching.map(e => e.id))
+        await setCount(entry.date, platform, next, null, matching)
+        if(next<matching.length)ctx.undo(matching.slice(0,matching.length-next))
       } else {
         const raw = inputs.amount.value.trim()
         const amount = raw ? parseMoney(raw) : null
         if (!(ride && !raw) && (!Number.isSafeInteger(amount) || amount < (ride ? 0 : 1) || amount > 999999999)) {
-          throw new Error(ride ? 'Confira o valor da corrida.' : 'Informe uma despesa maior que zero.')
+          throw new Error(ride ? 'Confira o valor do registro.' : 'Informe uma despesa maior que zero.')
         }
         newDate = inputs.date.value
         await putEntry({ ...entry, date: newDate, time: inputs.time.value,
@@ -444,7 +471,8 @@ function detail(root, ctx, view, refresh, entry, entries) {
       pending = false
       for (const field of fields) field.disabled = false
     }
-    ctx.notify(deleting ? 'Lançamento excluído.' : count ? 'Quantidade atualizada.' : 'Lançamento salvo.')
+    if(deleting)ctx.undo(entry)
+    else ctx.notify(count ? 'Quantidade atualizada.' : 'Lançamento salvo.')
     ctx.changed()
     await close(true, newDate)
   }

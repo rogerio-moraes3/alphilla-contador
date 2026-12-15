@@ -77,6 +77,9 @@ def ready(page):
     expect(page.locator('#home:not([inert]) [data-plus="99"]')).to_be_visible()
 
 
+    if page.locator('#pick').count() and (page.locator('#guide[open]').count() or not page.evaluate("localStorage.getItem('install-guide')")):
+        page.locator('#later').click(timeout=6000)
+
 def launch(ctx, url):
     page = ctx.new_page()
     page.clock.set_fixed_time(TODAY)
@@ -179,6 +182,16 @@ def installability(page):
     print("OK   Manifesto, ícones, controle do SW e critérios de instalação do Chromium")
 
 
+def remove_latest(page,selector):
+    tap(page,selector)
+    tap(page,'#pick .primary')
+    tap(page,'[data-row="0"]')
+    tap(page,'[data-delete]')
+    tap(page,'#confirm-yes')
+    expect(page.locator('#restore-row')).to_be_visible()
+    tap(page,'#back')
+    ready(page)
+
 def rides(page):
     totals(page, "0,00", "0,00", "0,00")
     for platform in PLATFORMS:
@@ -186,10 +199,11 @@ def rides(page):
         count(page, platform, 0)
         tap(page, plus)
         count(page, platform, 1)
-        tap(page, minus)
+        remove_latest(page,minus)
         count(page, platform, 0)
         if page.locator(minus).is_enabled():
             tap(page, minus)
+            tap(page,'#pick [value=cancel]')
         count(page, platform, 0)
         tap(page, plus)
         count(page, platform, 1)
@@ -215,10 +229,10 @@ def rides(page):
     count(page, "Particular", 3)
     totals(page, "50,00", "0,00", "50,00")
     tap(page, '[data-values="false"]')
-    tap(page, '[data-minus="Particular"]')
+    remove_latest(page, '[data-minus="Particular"]')
     count(page, "Particular", 2)
     totals(page, "50,00", "0,00", "50,00")
-    tap(page, '[data-minus="Particular"]')
+    remove_latest(page, '[data-minus="Particular"]')
     count(page, "Particular", 1)
     totals(page, "37,50", "0,00", "37,50")
     data = backup(page)["entries"]
