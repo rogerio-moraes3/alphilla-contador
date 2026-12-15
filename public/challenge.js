@@ -1,3 +1,4 @@
+import {cloud} from './access.js'
 import {request} from './lease.js'
 import {range} from './db.js'
 import {escapeHTML,brDate,money,parseMoney} from './ui.js'
@@ -106,7 +107,7 @@ export async function open(root,ctx){
       if(a==='create')return create()
       if(a==='invite')return draw('<form id="invite" class="panel stack"><label>Link de convite<input name="link" required></label><button class="primary">Ver desafio</button></form>')
       if(a==='link'){
-        choice.innerHTML='<label>Compartilhe apenas com convidados<input readonly></label><p>Link local de homologação, utilizável somente neste servidor.</p>'
+        choice.innerHTML='<label>Compartilhe apenas com convidados<input readonly></label>'+(cloud?'':'<p>Convite local de homologação.</p>')
         const input=choice.querySelector('input')
         input.value=link();input.select()
         if(navigator.share)await navigator.share({title:'Desafio Alphilla',url:link()})

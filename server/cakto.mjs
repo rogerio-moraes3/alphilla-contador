@@ -66,3 +66,14 @@ export async function inspectOrder(delivery, intent, {token,env,resolveBinding,t
     (route==='BASIC_TO_PREMIUM'&&(!intent.base_ref||proof.activeBasic!==intent.base_ref))))return review
   return {orderId:id,reference:intent.reference,state,paidAt:Number.isFinite(paid)?paid:null}
 }
+
+// Somente servidor. Sem endpoint público ou checkout ativo no preview.
+export async function processDelivery(bytes,headers,services) {
+  const delivery=verifyDelivery(bytes,headers,services.env.CAKTO_WEBHOOK_SECRET)
+  const intent=await services.findVerifiedIntent(delivery.orderId)
+  if(!intent)return {state:'review'}
+  const order=await inspectOrder(delivery,intent,services)
+  if(order.state==='review')return order
+  return services.rpc('alphilla_settle',{r:order.reference,provider:order.orderId,
+    status:order.state,event_key:delivery.key})
+}

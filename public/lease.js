@@ -1,4 +1,4 @@
-import { enabled } from './access.js'
+import { enabled, cloud } from './access.js'
 
 // A autorização local é uma concessão assinada e temporária, distinta da compra.
 // Nenhum dado operacional, cookie ou chave privada entra no backup do motorista.
@@ -109,7 +109,7 @@ async function resume(snapshot) {
 }
 
 export async function request(path, data) {
-  if (!enabled || !['access','login','trial','restore','logout','basic','intent','simulate','challenge'].includes(path)) {
+  if (!enabled || !['access','otp','login','trial','restore','logout','basic','intent','simulate','challenge'].includes(path)) {
     throw Error('Simulador indisponível.')
   }
   let response
@@ -120,7 +120,7 @@ export async function request(path, data) {
       ...(data && {headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),
       signal:AbortSignal.timeout(8000)
     })
-  } catch { throw Error('Sem conexão com o simulador. Confira o acesso e tente novamente.') }
+  } catch { throw Error('Sem conexão com o serviço. Confira o acesso e tente novamente.') }
   const payload = await response.json()
   if (!response.ok) {
     if (response.status === 401) {
@@ -152,8 +152,8 @@ export async function reconcile(path='access', data) {
     const {dev,account,state,server_now,trial_end,lease} = result
     let next
     try {
-      if (dev !== true || !Number.isSafeInteger(server_now) ||
-          (path === 'login' && account !== data.account) ||
+      if (dev !== !cloud || !Number.isSafeInteger(server_now) ||
+          (path === 'login' && !cloud && account !== data.account) ||
           (path === 'logout' && account !== null) ||
           (['trial','simulate','restore'].includes(path) && current.account !== account)) throw Error()
       if (ACTIVE.has(state)) {

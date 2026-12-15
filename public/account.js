@@ -1,4 +1,4 @@
-import { enabled } from './access.js'
+import { enabled, cloud } from './access.js'
 import { request, reconcile, view } from './lease.js'
 import { escapeHTML, money } from './ui.js'
 
@@ -11,7 +11,7 @@ const button = (id,text,style='secondary') =>
   `<button id="account-${id}" type="button" class="${style}">${text}</button>`
 const panel = content => `<section class="panel stack">${content}</section>`
 const valid = intent => intent && prices[intent.route] === intent.amount && intent.currency === 'BRL'
-const note = '<p class="muted">Simulador local com contas fictícias. Nenhuma cobrança será realizada.</p>'
+const note = cloud ? '<p class="muted">Homologação · pagamentos desativados.</p>' : '<p class="muted">Simulador local com contas fictícias. Nenhuma cobrança será realizada.</p>'
 let activeView
 window.addEventListener('accesschange', () => activeView?.())
 
@@ -22,7 +22,14 @@ export function openAccount(root,ctx) {
   page.className = 'stack'
   root.replaceChildren(page)
 
+  let email=''
   function login() {
+    if(cloud)return panel(`<h2>Entrar ou recuperar acesso</h2>
+      <label>E-mail<input id="email" autocomplete="email" type="email" value="${escapeHTML(email)}"></label>
+      ${button('otp','Receber código')}
+      <label>Código do e-mail<input id="otp" autocomplete="one-time-code" inputmode="numeric"></label>
+      ${button('verify','Entrar','primary')}
+      <p>A primeira entrada cria sua conta. A licença é recuperada pelo e-mail. O histórico pessoal precisa do backup JSON.</p>`)
     return panel(`<h2>Acesso de teste</h2>
       <label>Conta fictícia<select id="account-user">
         <option value="ana">Ana</option><option value="bia">Bia</option>
@@ -34,7 +41,7 @@ export function openAccount(root,ctx) {
   function details(info) {
     const trial = info.state === 'NOT_ACTIVATED'
     return panel(`<h2 id="account-state">${info.label}</h2>
-      <p>Conta fictícia de ${escapeHTML(info.account)}</p>
+      <p>${cloud?"Conta verificada":"Conta fictícia de "+escapeHTML(info.account)}</p>
       ${trial ? `<p>Use o aplicativo por 7 dias a partir da ativação, sem cartão ou renovação automática.</p>
         ${button('trial','Ativar 7 dias grátis','primary')}` : ''}
       ${info.active ? `<p class="muted">${info.state === 'FREE_TRIAL_ACTIVE' ? 'Teste até' : 'Autorização offline até'} ${date(info.exp)}.</p>` :
@@ -90,6 +97,13 @@ export function openAccount(root,ctx) {
     payment = null
   }
   async function perform(action) {
+    if(action==='otp'||action==='verify'){
+      email=page.querySelector('#email').value.trim()
+      if(action==='verify')return reconcile('login',{email,code:page.querySelector('#otp').value.trim()})
+      await request('otp',{email})
+      message='Confira seu e-mail.'
+      return
+    }
     if (action === 'login') return reconcile('login',{account:page.querySelector('#account-user').value})
     if (action === 'cancel') { selection = order = payment = null; return }
     if (action === 'trial' || action === 'logout' || action === 'restore') {

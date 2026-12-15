@@ -1,0 +1,5 @@
+OK Pix pendente, aprovação, deduplicação, estorno, upgrade e recuperação Basic
+OK PostgreSQL local, restrição anon, trial único, duas identidades, convite, ranking, saída, oferta e upgrade
+OK preview, OTP simulado, cookies, identidade, ES256, origem e cobrança bloqueada
+OK abertura offline com autorização de teste em 5 recargas {'median': 137.4, 'p95': 156.7, 'maximum': 156.7}
+OK agenda restaurada e horário inválido recusado

@@ -1,0 +1,47 @@
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+const {PGlite}=createRequire(process.env.ALPHILLA_TEST_ROOT+'/package.json')('@electric-sql/pglite')
+const db=new PGlite()
+try {
+await db.exec('create role anon;create role authenticated; create role service_role;')
+await db.exec(readFileSync('supabase/migrations/202612140001_v4.sql','utf8'))
+await db.exec(readFileSync('supabase/migrations/202612140002_settle.sql','utf8'))
+const call=async(u,op,d={})=>(await db.query('select public.alphilla_v4($1,$2,$3) r',[u,op,JSON.stringify(d)])).rows[0].r
+const a=randomUUID(),b=randomUUID()
+await db.exec('set role anon')
+await assert.rejects(call(a,'trial'),/permission denied/)
+await db.exec('set role service_role')
+const t=await call(a,'trial')
+assert.equal(t.trial_end,(await call(a,'trial')).trial_end)
+await call(b,'trial')
+const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date())
+const {id}=await call(a,'challenge',{action:'create',nickname:'Ana',first:today,last:today,metric:'rides',goal:10})
+await call(b,'challenge',{action:'join',id,nickname:'Bia'})
+await call(b,'challenge',{action:'update',id,score:6})
+assert.equal((await call(a,'challenge',{action:'read',id})).rows[0].nickname,'Bia')
+await assert.rejects(call(b,'challenge',{action:'close',id}))
+await call(a,'challenge',{action:'close',id})
+await call(b,'challenge',{action:'leave',id})
+await assert.rejects(call(b,'intent',{route:'BASIC_TO_PREMIUM',amount:1000}))
+const {selection}=await call(a,'basic')
+const p=await call(a,'intent',{route:'PREMIUM_POPUP',amount:2490,selection})
+const settle=async(ref,id,s,k)=>(await db.query('select public.alphilla_settle($1,$2,$3,$4) v',[ref,id,s,k])).rows[0].v
+assert.equal(await settle(p.reference,'p','pending','event1'),'pending')
+assert.equal((await call(a,'access')).state,'FREE_TRIAL_ACTIVE')
+assert.equal(await settle(p.reference,'p','approved','event2'),'approved')
+assert.equal(await settle(p.reference,'p','approved','event2'),'duplicate')
+assert.equal((await call(a,'restore')).state,'PREMIUM_LIFETIME')
+await settle(p.reference,'p','refunded','event3')
+assert.equal(await settle(p.reference,'p','approved','event4'),'unchanged')
+const basic=await call(b,'intent',{route:'BASIC_DIRECT',selection:(await call(b,'basic')).selection,amount:1990})
+await settle(basic.reference,'base','approved','event5')
+const up=await call(b,'intent',{route:'BASIC_TO_PREMIUM',amount:1000})
+await settle(up.reference,'extra','approved','event6')
+assert.equal((await call(b,'restore')).state,'PREMIUM_LIFETIME')
+await settle(up.reference,'extra','chargeback','event7')
+assert.equal((await call(b,'restore')).state,'BASIC_LIFETIME')
+console.log('OK Pix pendente, aprovação, deduplicação, estorno, upgrade e recuperação Basic')
+console.log('OK PostgreSQL local, restrição anon, trial único, duas identidades, convite, ranking, saída, oferta e upgrade')
+}finally{await db.close()}

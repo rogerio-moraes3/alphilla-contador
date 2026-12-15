@@ -82,6 +82,7 @@ export async function open(root,ctx){
     <label class="check">Incluir faturamento<input id="share-money" type="checkbox"></label>
     <canvas width="900" height="670" role="img" aria-label="Prévia do cartão" style="width:100%;border-radius:14px"></canvas>
     <p class="muted" id="preview"></p><button class="primary" id="share">Compartilhar</button>
+    <button class="secondary" id="whatsapp">WhatsApp · enviar texto</button>
     <button class="secondary" id="download">Salvar imagem</button></section>`
   const canvas=root.querySelector('canvas'), g=canvas.getContext('2d')
   const send=root.querySelector('#share'), download=root.querySelector('#download')
@@ -111,6 +112,10 @@ export async function open(root,ctx){
     const a=document.createElement('a')
     a.href=URL.createObjectURL(image);a.download=image.name;a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  root.querySelector('#whatsapp').onclick=()=>{
+    if(premium() && navigator.onLine)window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener,noreferrer')
+    else ctx.notify('Use Salvar imagem para enviar depois.')
   }
   send.onclick=async()=>{
     if(!premium())return

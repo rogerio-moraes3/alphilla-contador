@@ -1,0 +1,46 @@
+Windows · Chromium móvel emulado · dados sintéticos
+v3
+OK previsão desligada por padrão, duração, meia-noite e recarga offline
+OK três saldos, quatro subtotais, atualização entre abas e proteção concorrente
+OK recordes offline, aviso, PNG e compartilhamento simulado com valor opcional
+OK criação, link, duas contas, progresso, classificação, saída e encerramento
+smoke
+Chromium 143.0.7499.4 emulação móvel em pt-BR
+OK   Manifesto, ícones, controle do SW e critérios de instalação do Chromium
+OK   Receitas e Despesas, 5 alturas, controles >= 48 px e sem rolagem
+OK   Quatro plataformas, dois modos, cancelamento e remoção da última corrida
+OK   Despesas com e sem descrição, centavos, saldo negativo e campos limpos
+OK   Troca de metas, 100% e excedentes, meta financeira bruta
+OK   Ocultar e reativar 99 preserva lançamentos e totais
+OK   Períodos, filtros combinados, pesquisa sem acentos, inclusão, edição e exclusão
+OK   CSV, backup JSON e restauração repetida sem duplicação
+OK   Reabertura offline, da criação da aba ao contador visível em 202 ms
+OK   Registro e histórico offline, atualização do SW com dados preservados
+OK   15 adições, clique até atualizar o DOM, mediana 16.0 ms e máximo 21.0 ms
+OK   Meia-noite, ano, mês, retorno ao foco e troca de dia antes do clique
+theme
+OK   Tema escuro inicial, escolha de fundo claro e recarga offline com dados preservados
+OK   Seleção do escuro, backup completo com tema e restauração de arquivo antigo sem tema
+db
+OK - IndexedDB, migração, concorrência, calendário, edição, CSV, JSON, rollback e reinício.
+history
+OK  Edições, correção de quantidade, paginação, confirmações e exclusões
+OK  Consultas diárias, semanais, mensais, anuais, personalizadas, filtros e edição pelo histórico
+ux_v2
+OK  Cache estático sem módulos comerciais e oferta de instalação simulada antes do menu.
+OK  Relatórios, filtros, edição, exclusão, retorno ao rascunho e subtotal por plataforma offline.
+OK  Jornada opcional persistente, 75 minutos na virada de ano, concorrência e restauração.
+OK  Atualização offline cb1bd6e e migração de JSON entre duas origens locais, com reexportação e conferência.
+backup
+OK   Dados com valor zero e ausente, jornada, lembrete, SHA-256 e declaração externa separada
+OK   Truncamento, UUID, duplicata, tamanho, colisão parcial, prévia e proteção antes da troca
+OK   Escrita concorrente preservada, restauração diária e recuperação prévia offline
+OK   JSON antigo mantém jornadas e cópia diária corrompida é rejeitada
+OK   Migração entre duas origens locais, reexportação e recusa sob cota simulada de 1 KiB
+access_ui
+OK  Ativação, persistência, registro offline, privacidade e cache
+OK  Fronteira do trial, gravações bloqueadas, histórico, CSV, JSON, restauração e recuo do relógio
+OK  Assinatura inválida, conta divergente, logout em duas abas e nova entrada sem reiniciar trial
+OK  Retomada do Pix, licença paga offline, expiração, renovação online e saída offline
+OK  Quatro rotas de teste, Pix pendente, falha, recuperação, upgrade, reembolso e contestação
+OK  Recuperação de licença sem transporte de lançamentos para outro perfil

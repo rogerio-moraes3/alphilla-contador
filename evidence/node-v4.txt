@@ -1,0 +1,140 @@
+TAP version 13
+# (node:28720) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Ativação explícita de 7 × 24 h com UTC do servidor, sem débito, única por conta e produto
+ok 1 - Ativação explícita de 7 × 24 h com UTC do servidor, sem débito, única por conta e produto
+  ---
+  duration_ms: 27.1786
+  type: 'test'
+  ...
+# Subtest: BASIC_DIRECT valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+ok 2 - BASIC_DIRECT valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+  ---
+  duration_ms: 18.5216
+  type: 'test'
+  ...
+# Subtest: PREMIUM_DIRECT valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+ok 3 - PREMIUM_DIRECT valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+  ---
+  duration_ms: 12.2211
+  type: 'test'
+  ...
+# Subtest: PREMIUM_POPUP valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+ok 4 - PREMIUM_POPUP valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+  ---
+  duration_ms: 12.524
+  type: 'test'
+  ...
+# Subtest: BASIC_TO_PREMIUM valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+ok 5 - BASIC_TO_PREMIUM valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso
+  ---
+  duration_ms: 13.6096
+  type: 'test'
+  ...
+# Subtest: Oferta de R$ 24,90 é exclusiva da escolha Basic e jamais cumulativa
+ok 6 - Oferta de R$ 24,90 é exclusiva da escolha Basic e jamais cumulativa
+  ---
+  duration_ms: 8.921
+  type: 'test'
+  ...
+# Subtest: Prazo local vencido não equivale a falha de um Pix já emitido
+ok 7 - Prazo local vencido não equivale a falha de um Pix já emitido
+  ---
+  duration_ms: 4.015
+  type: 'test'
+  ...
+# Subtest: Titularidade é verificada antes da tentativa, na entrega e depois de estornar a base
+ok 8 - Titularidade é verificada antes da tentativa, na entrega e depois de estornar a base
+  ---
+  duration_ms: 13.0191
+  type: 'test'
+  ...
+# Subtest: Aviso adulterado, replay, confirmação canônica pendente e reembolso fora de ordem
+ok 9 - Aviso adulterado, replay, confirmação canônica pendente e reembolso fora de ordem
+  ---
+  duration_ms: 9.7011
+  type: 'test'
+  ...
+# Subtest: Rejeita associação, loja, produto, moeda, valor, SKU e referência divergentes
+ok 10 - Rejeita associação, loja, produto, moeda, valor, SKU e referência divergentes
+  ---
+  duration_ms: 8.3821
+  type: 'test'
+  ...
+# Subtest: Confirmação tardia de pagamento válido, aprovação após vencimento e conflito de elegibilidade
+ok 11 - Confirmação tardia de pagamento válido, aprovação após vencimento e conflito de elegibilidade
+  ---
+  duration_ms: 6.5389
+  type: 'test'
+  ...
+# Subtest: SQLite preserva sessão, trial, pedido, chave pública e licença entre reinícios
+ok 12 - SQLite preserva sessão, trial, pedido, chave pública e licença entre reinícios
+  ---
+  duration_ms: 219.1004
+  type: 'test'
+  ...
+# Subtest: API local não concede por URL de retorno, troca de conta ou parâmetros forjados
+ok 13 - API local não concede por URL de retorno, troca de conta ou parâmetros forjados
+  ---
+  duration_ms: 182.3912
+  type: 'test'
+  ...
+# Subtest: Dia e intervalo inclusivo, com recusa de datas inválidas e períodos invertidos
+ok 14 - Dia e intervalo inclusivo, com recusa de datas inválidas e períodos invertidos
+  ---
+  duration_ms: 4.9886
+  type: 'test'
+  ...
+# Subtest: Semana de segunda a domingo, inclusive na mudança de ano e de horário de verão
+ok 15 - Semana de segunda a domingo, inclusive na mudança de ano e de horário de verão
+  ---
+  duration_ms: 0.6429
+  type: 'test'
+  ...
+# Subtest: Mês, ano, ano bissexto e consulta de anos anteriores
+ok 16 - Mês, ano, ano bissexto e consulta de anos anteriores
+  ---
+  duration_ms: 0.5779
+  type: 'test'
+  ...
+# Subtest: Contagens, ticket, metas históricas e dias trabalhados com corrida
+ok 17 - Contagens, ticket, metas históricas e dias trabalhados com corrida
+  ---
+  duration_ms: 1.1181
+  type: 'test'
+  ...
+# Subtest: Pesquisa ignora acentos e caixa. Filtros preservam o retrato da meta de cada dia
+ok 18 - Pesquisa ignora acentos e caixa. Filtros preservam o retrato da meta de cada dia
+  ---
+  duration_ms: 0.989
+  type: 'test'
+  ...
+# (node:27340) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Assinatura Cakto sobre bytes originais, repetição, validade e configuração bloqueada
+ok 19 - Assinatura Cakto sobre bytes originais, repetição, validade e configuração bloqueada
+  ---
+  duration_ms: 6.2195
+  type: 'test'
+  ...
+# Subtest: Desafios exigem autorização, limitam progresso, restringem acesso e encerram na data
+ok 20 - Desafios exigem autorização, limitam progresso, restringem acesso e encerram na data
+  ---
+  duration_ms: 24.4776
+  type: 'test'
+  ...
+# Subtest: Pedido reconfirmado por interface de teste, titular, preço e estorno
+ok 21 - Pedido reconfirmado por interface de teste, titular, preço e estorno
+  ---
+  duration_ms: 3.7012
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 800.4309
