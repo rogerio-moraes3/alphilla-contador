@@ -78,8 +78,10 @@ def run_p0(b,url,folder=None):
     print('V6 catálogo incompleto bloqueou início. Módulo ausente reproduziu tela inerte.')
     for name,data in fresh.items():(folder/name).write_bytes(data)
     c.set_offline(False)
-    p.goto(url+'recuperar.html')
-    p.wait_for_url(url,timeout=30000)
+    # SW antigo serve db.js da V6, mas busca app.js da V6.1 pela rede.
+    # A recuperação precisa acontecer sem link manual ou segunda abertura.
+    p.goto(url,wait_until='commit')
+    expect(p.locator('meta[name=alphilla-preview][content="v6.1"]')).to_have_count(1,timeout=30000)
     home();allowed(p,True);check_user()
     expect(p.locator('#cards')).to_contain_text('Rogério')
     c.set_offline(True)

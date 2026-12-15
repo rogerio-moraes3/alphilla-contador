@@ -1,4 +1,5 @@
-import { startup,archived,PLATFORMS, localDate, day, getPrefs, putEntry, configure, BASE, unit, activity, typeName, titleOf, colorOf, restoreEntry, savePrefs, setWritePolicy } from './db.js'
+import * as storage from './db.js'
+const { startup,archived,PLATFORMS, localDate, day, getPrefs, putEntry, configure, BASE, unit, activity, typeName, titleOf, colorOf, restoreEntry, savePrefs, setWritePolicy } = storage
 import { cloud, canWrite, initAccess, premium } from './access.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
@@ -330,7 +331,11 @@ if (sync) sync.onmessage = () => { checkDate(true); admin?.refreshReport(); reco
 document.addEventListener('visibilitychange', () => admin?.refreshReport())
 setInterval(() => { if (!document.hidden) checkDate() },1000)
 prepare()
-try {
+// Se app.js faltou no cache V6, o SW antigo pode combinar este arquivo
+// com db.js da V6. Não abrir o banco nem gravar com versões misturadas.
+if(!startup||!archived){
+  location.replace('./recuperar.html')
+}else try {
   const [initial]=await Promise.all([startup(),initAccess().catch(report)])
   prefs=initial.config
   applyTheme(prefs.theme)

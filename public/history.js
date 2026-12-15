@@ -1,5 +1,6 @@
 import {premium} from './access.js'
-import { archived,BASE,unit,typeName,titleOf,colorOf,PLATFORMS, localDate, localTime, day, range, putEntry, removeEntry, setCount } from './db.js'
+import * as dbModule from './db.js'
+import { BASE,unit,typeName,titleOf,colorOf,PLATFORMS, localDate, localTime, day, range, putEntry, removeEntry, setCount } from './db.js'
 import { money, parseMoney, escapeHTML, brDate } from './ui.js'
 
 // Aritmética de datas em UTC para não perder dias ao atravessar o horário de verão.
@@ -74,6 +75,7 @@ export function summarize({ entries, goals }, { type = '', platform = '', search
 }
 
 const currency = amount => amount == null ? 'Não informado' : money(amount)
+const archived = dbModule.archived || (()=>false)
 const platformLabel = p => `<b class="hist-brand hist-p${BASE.indexOf(p)}" style="color:${colorOf(p)}">${escapeHTML(titleOf(p))}</b>`
 const platformOptions = (all=true,current)=>PLATFORMS.filter(p=>all||!archived(p)||p===current).map(p => `<option value="${p}">${escapeHTML(titleOf(p))}</option>`).join('')
 const plural=()=>unit(true)[0].toUpperCase()+unit(true).slice(1)
