@@ -1,8 +1,9 @@
+import {orderToken} from './cakto.mjs'
 import {ROUTES} from '../public/plans.js'
 
 // Exclusivo do servidor. Um identificador de rastreamento não autentica o comprador.
-export function privateBridge(env,identity){
-  if(!identity||!env.CAKTO_MERCHANT_ID||!env.CAKTO_WEBHOOK_SECRET)return null
+export function privateBridge(env,identity,transport=fetch){
+  if(!identity?.lookup||!identity.matchesBuyer||!env.CAKTO_CLIENT_ID||!env.CAKTO_CLIENT_SECRET||!env.CAKTO_MERCHANT_ID||!env.CAKTO_WEBHOOK_SECRET)return null
   const catalog=new Map(),ids=new Set(),links=new Set()
   for(const route of ['BASIC_DIRECT','PREMIUM_DIRECT','PREMIUM_POPUP']){
     const key='CAKTO_'+route+'_'
@@ -29,10 +30,11 @@ export function privateBridge(env,identity){
       if(!target||target.offer!==event.offer||target.product!==event.product||intent.amount!==ROUTES[intent.route])return null
       return intent
     },
-    token:()=>identity.token(),
+    transport,token:orderToken(env,transport),
     async resolveBinding(order){
       const proof=await identity.lookup(order.id)
       if(!proof?.verifiedBuyer||order.sck!==proof.reference||!order.commissions?.some(x=>x.type==='producer'&&String(x.userId)===env.CAKTO_MERCHANT_ID))return null
+      if(!order.customer||await identity.matchesBuyer(proof,order.customer)!==true)return null
       return proof
     }
   }

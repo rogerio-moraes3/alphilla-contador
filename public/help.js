@@ -10,7 +10,7 @@ export function guide(install){
  dlg.innerHTML=`<div class="stack"><img src="./car.svg" width="48" alt=""><h2>Instale o Alphilla Contador no seu ${ios?'iPhone':'celular'}.</h2>
  ${embedded?'<b>Abra no navegador externo antes de instalar.</b>':''}
  ${steps.map((s,i)=>'<p><b class="lime">'+(i+1)+'.</b> '+s+'</p>').join('')}
- <p class="muted">Exporte o backup JSON antes de mudar de navegador. Se o histórico não aparecer, restaure a cópia. Transfira a licença paga em Acesso e planos.</p>
+ <p class="muted">Instale primeiro e abra pelo ícone antes de ativar. No iPhone, o Safari e o app podem usar espaços separados. Exporte o backup JSON antes de mudar de navegador. Se o histórico não aparecer, restaure a cópia. Transfira a licença paga em Acesso e planos.</p>
  <button class="primary" id="now" ${install.prompt?'':'hidden'}>Instalar agora</button><button class="secondary" id="later">Fechar</button></div>`
  document.body.append(dlg)
  dlg.onclose=()=>dlg.remove()

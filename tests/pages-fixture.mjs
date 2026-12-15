@@ -10,9 +10,10 @@ import {api} from '../server/v5.mjs'
 export function fixture(){
   const db=new DatabaseSync(':memory:')
   db.exec(readFileSync('server/v5.sql','utf8'))
+  db.exec(readFileSync('server/friends.sql','utf8'))
   const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'})
   const env={SIGNING_PEM:privateKey.export({format:'pem',type:'pkcs8'}),DB:{
-    prepare:q=>({bind:(...args)=>({first:()=>db.prepare(q).get(...args),run:()=>db.prepare(q).run(...args)})})
+    prepare:q=>({bind:(...args)=>({first:()=>db.prepare(q).get(...args),all:()=>({results:db.prepare(q).all(...args)}),run:()=>db.prepare(q).run(...args)})})
   }}
   return {env,db,publicKey}
 }

@@ -1,24 +1,38 @@
-import { unit,localDate, day, scanRides } from './db.js'
+import { unit,localDate, day, scanRides,goalsBefore } from './db.js'
 import { money, brDate } from './ui.js'
 import { premium } from './access.js'
 
-// Só dois máximos saem do Worker. O histórico permanece no aparelho.
-if (typeof document === 'undefined') self.onmessage = async ({data:today}) => {
-  try {
-    const days = new Map()
+const titles={rides:'Registros',driver:'Corridas',delivery:'Entregas',revenue:'Faturamento',profit:'Lucro registrado'}
+const blank=()=>({rides:0,driver:0,delivery:0,revenue:0,profit:0})
+function add(d,row){
+  if(row.type==='expense'){d.profit-=row.amount;return}
+  d.rides++
+  const kind=row.activity||'driver'
+  if(kind!=='both')d[kind]++
+  d.revenue+=row.amount??0
+  d.profit+=row.amount??0
+}
+const hit=(d,g)=>d&&d[g.goalType]>=g[g.goalType]
+const ordinal=date=>Date.parse(date)/86400000
+// O worker envia apenas máximos e contagens locais.
+if(typeof document==='undefined')self.onmessage=async({data:today})=>{
+  try{
+    const days=new Map(),best={}
     await scanRides(today,row=>{
-      if (row.type!=='ride') return
-      const d=days.get(row.date) || {date:row.date,rides:0,revenue:0}
-      d.rides++
-      d.revenue+=row.amount??0
-      days.set(row.date,d)
+      if(!days.has(row.date))days.set(row.date,blank())
+      add(days.get(row.date),row)
     })
-    const best={}
-    for (const d of days.values()) for (const key of ['rides','revenue']) {
-      if (d[key] && d[key] >= (best[key]?.value||0)) best[key]={date:d.date,value:d[key]}
+    for(const [date,d] of days)for(const k of Object.keys(d)){
+      if(d[k]>0&&(!best[k]||d[k]>best[k].value||d[k]===best[k].value&&date>best[k].date))best[k]={date,value:d[k]}
     }
-    self.postMessage(best)
-  } catch {self.postMessage(null)}
+    let streak=0,longest=0,last=-1,hits=0
+    for(const g of await goalsBefore(today)){
+      if(!hit(days.get(g.date),g))continue
+      const n=ordinal(g.date)
+      hits++;streak=last===n-1?streak+1:1;last=n;longest=Math.max(longest,streak)
+    }
+    self.postMessage({best,longest,hits,streak:last===ordinal(today)-1?streak:0})
+  }catch{self.postMessage(null)}
 }
 let cache, date, announced={}, revision=0
 function previous(today,reset) {
@@ -41,15 +55,13 @@ function previous(today,reset) {
 }
 async function summary(reset) {
   const today=localDate()
-  const [past,{entries,goal}]=await Promise.all([previous(today,reset),day(today)])
-  const current={rides:0,revenue:0},best={...past}
-  for (const row of entries) if(row.type==='ride'){
-    current.rides++
-    current.revenue+=row.amount??0
-  }
-  for(const key of Object.keys(current)) if(current[key]>(past[key]?.value||0))
-    best[key]={value:current[key],date:today}
-  return {today,past,current,best,goal}
+  const [history,{entries,goal}]=await Promise.all([previous(today,reset),day(today)])
+  const {best:past}=history,current=blank(),best={...past}
+  for(const row of entries)add(current,row)
+  const extra=+hit(current,goal),streak=history.streak+extra
+  const longest=Math.max(history.longest,streak),hits=history.hits+extra
+  for(const key of Object.keys(current))if(current[key]>(past[key]?.value||0))best[key]={value:current[key],date:today}
+  return {today,past,current,best,goal,hits,streak,longest}
 }
 export async function checkRecord(notify,reset) {
   const id=++revision
@@ -60,7 +72,7 @@ export async function checkRecord(notify,reset) {
   const wins=[]
   for(const k of Object.keys(current)) {
     if(best[k]?.date===today && past[k] && !announced[k]){
-      wins.push(k==='rides'?unit(true):'faturamento')
+      wins.push(titles[k].toLowerCase())
       announced[k]=true
     }
   }
@@ -69,14 +81,18 @@ export async function checkRecord(notify,reset) {
 export async function open(root,ctx){
   root.className='stack'
   root.textContent='Consultando recordes locais…'
-  const {today,best,current,goal}=await summary(true)
+  const {today,best,current,goal,hits,streak,longest}=await summary(true)
   if(!root.isConnected || !premium())return
   const goalHit=current[goal.goalType]>=goal[goal.goalType]
-  const value=(key,n)=>key==='rides'?n+' '+unit(true):money(n)
+  const value=(key,n)=>key==='rides'?n+' '+unit(true):['driver','delivery'].includes(key)?String(n):money(n)
   const record=key=>best[key]?value(key,best[key].value)+' · '+brDate(best[key].date):'Sem registro'
   root.innerHTML=`<section class="stack panel"><h2>Recordes pessoais</h2>
-    ${Object.keys(current).map(k=>`<div><strong>${record(k)}</strong><p>Hoje · ${value(k,current[k])}</p>
+    ${Object.keys(current).map(k=>`<div><h3>${titles[k]}</h3><strong>${record(k)}</strong><p>Hoje · ${value(k,current[k])}</p>
       <p class="muted">${!best[k]?'':best[k].value===current[k]?'Melhor marca alcançada':'Diferença de '+value(k,best[k].value-current[k])}</p></div>`).join('')}
+    <p class="muted">Lucro registrado é o saldo das receitas e despesas informadas. Serviços marcados como ambas entram só em registros.</p></section>
+    <section class="stack panel"><h2>Medalhas e conquistas</h2>
+    <p>Metas atingidas · ${hits} dias</p><p>Sequência atual · ${streak} dias. Melhor · ${longest} dias.</p>
+    <p>${[[1,'Bronze'],[5,'Prata'],[10,'Ouro']].map(([n,label])=>label+' · '+(hits>=n?'conquistada':n+' dias com meta')).join(' / ')}</p>
     <p class="muted">Totais dos lançamentos manuais. Use o celular apenas com o veículo parado.</p></section>
     <section class="stack panel"><h2>Compartilhar meu dia</h2>
     <label class="check">Incluir faturamento<input id="share-money" type="checkbox"></label>

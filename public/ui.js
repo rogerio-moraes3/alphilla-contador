@@ -13,6 +13,8 @@ const entities = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 export const escapeHTML = str => String(str).replace(/[&<>"']/g, c => entities[c])
 export const $ = id => document.getElementById(id)
 const shapes = {
+  about:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>',
+  challenge:'<path d="M5 21V4l14 4-14 5"/>',
   records:'<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>',
   challenge:'<path d="M5 22V3q4-3 8 0t7 0v11q-4 3-7 0t-8 0"/>',
   shifts:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
@@ -32,5 +34,5 @@ const shapes = {
   plus:'<path d="M4 12h16M12 4v16"/>',minus:'<path d="M4 12h16"/>'
 }
 export function icon(name) {
-  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${shapes[name]||shapes.help}</svg>`
 }

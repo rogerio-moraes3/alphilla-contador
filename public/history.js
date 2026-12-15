@@ -235,11 +235,11 @@ function mount(root, ctx, editing, kind = '') {
         ${rides ? metric(plural(), stats.all.rides) + metric('Sem valor informado', stats.missing) : metric('Gastos', stats.rows.length)}
       </section>`
     } else results.innerHTML = report(stats, ...bounds, data.goals, filtered)
-    if(!kind&&premium()){
+    if(!kind&&premium())for(const detail of (type==='expense'? [false]:[false,true])){
       const btn=document.createElement('button')
       btn.className='secondary'
-      btn.id='report-pdf'
-      btn.textContent='Relatório em PDF'
+      btn.id=detail?'income-pdf':'report-pdf'
+      btn.textContent=detail?'Registros de receitas em PDF':'Relatório em PDF'
       btn.onclick=async()=>{
         btn.disabled=true
         try{const pdf=await import('./pdf.js');if(btn.isConnected&&premium())await pdf.show(btn,stats,bounds,ctx)}

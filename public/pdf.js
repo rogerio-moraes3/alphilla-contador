@@ -3,7 +3,7 @@ import {titleOf,typeName} from './db.js'
 import {money,brDate} from './ui.js'
 
 // Cada página A4 é desenhada localmente. Os streams JPEG preservam acentos e nomes Unicode.
-export function generate(s,[start,end]){
+export function generate(s,[start,end],detail=false){
  const days=1+(Date.parse(end)-Date.parse(start))/86400000
  const groups=new Map(),kinds=new Map()
  for(const x of s.rows){
@@ -21,6 +21,12 @@ export function generate(s,[start,end]){
  rows.push(['Despesas por descrição'])
  for(const [label,total] of groups)rows.push([label,money(total)])
  if(!groups.size)rows.push(['Sem despesas',money(0)])
+ if(detail){
+   const revenueRows=s.rows.filter(x=>x.type==='ride')
+   if(revenueRows.length>700)throw Error('Selecione um período menor para o PDF detalhado (até 700 registros por arquivo).')
+   rows.splice(0,rows.length,['Registros de receitas'],['Total informado',money(revenue)],['Registros',rides],['Sem valor informado',s.missing])
+   for(const x of revenueRows)rows.push([brDate(x.date)+' '+x.time.slice(0,5)+' · '+titleOf(x.platform),x.amount==null?'Não informado':money(x.amount)])
+ }
  const c=document.createElement('canvas')
  c.width=1190;c.height=1684
  const g=c.getContext('2d'),pages=Math.ceil(rows.length/28)
@@ -62,7 +68,7 @@ export function generate(s,[start,end]){
  return new File(parts,'Alphilla-'+start+'-'+end+'.pdf',{type:'application/pdf'})
 }
 export function show(btn,stats,bounds,ctx){
- const file=generate(stats,bounds)
+ const file=generate(stats,bounds,btn.id==='income-pdf')
  const box=document.createElement('section')
  box.className='panel stack'
  box.innerHTML='<p>Inclui valores financeiros. Escolha o destino no menu do aparelho.</p>'

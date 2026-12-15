@@ -45,3 +45,11 @@
 Evidências no diretório evidence, arquivos com v3 no nome. Chromium 143 em Windows, 360 × 800 e CPU 4x no comparativo, sem medir pintura física. JavaScript 97.925 → 115.906 B, CSS 17.363 → 17.673 B. Heap JS mediano ao preparar o cache 2.223.952 → 2.226.580 B, sem incluir memória total do navegador. Licença de teste ativa, cinco recargas offline em 99 ms na mediana. Com 43.800 lançamentos anteriores, mais 40 corridas offline em 12,1 ms na mediana e 18 ms no máximo, sem API comercial no registro. Backup e recordes grandes fazem leituras adicionais. O limite local de restauração é 32 MiB. Dados e cópias locais permanecem no perfil compartilhado do aparelho.
 
 Próxima etapa sob aprovação. Validar instalação, teclado, tela, consumo de bateria e compartilhamento em Redmi e iPhone. Escolher origem HTTPS comercial sem redirecionar a antiga, ensaiar exportação completa, restauração e reexportação. Homologar identidade, associação confiável da conta e pedidos, credenciais Cakto e entrega de cada licença. Validar convites entre aparelhos, retenção, suporte, privacidade e carga. Bloqueados checkout público, cobrança e publicação.
+
+## 15/12/2026 · V6.2 · somente homologação
+
+Base f6b669c preservada. Versão e notas em Sobre, integridade do cache, aviso adiável, preservação de formulário, PDF de receitas, recordes, medalhas, jogos e desafios por convite com envio optativo. Nova tabela friend_scores e índices apenas no D1 Preview. Reversão por nova publicação da base na mesma origem, sem apagar D1 ou IndexedDB.
+
+Passaram 37 testes Node e fluxos Chrome locais de atualização interrompida, offline, PDF, dois participantes, jogos, recuperação P0, temas, histórico, backup, trial e bloqueio de cobranças. Repetir com python -B tests/release.py e node --test tests/*.test.mjs. Medições locais em evidence/v62.json. O teste de aviso exige novo identificador de build.
+
+Próximo passo é conferir o alias v6 em HTTPS e os aparelhos reais. Faltam identidade comercial, recuperação sem aparelho, validação de ofertas e pedidos oficiais, entrega real e autorização do CEO. Checkout, webhook comercial e upgrade seguem bloqueados. Não migrar origem.

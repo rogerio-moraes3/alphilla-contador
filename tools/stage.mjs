@@ -5,7 +5,7 @@ const out=process.argv[2]
 mkdirSync(out)
 build(out,process.env.PUBLIC_PEM)
 const worker=join(out,'_worker.js')
-for(const path of ['functions/api/[path].js','public/plans.js','server/cakto.mjs','server/v5.mjs','server/bridge.mjs']){
+for(const path of ['functions/api/[path].js','public/plans.js','server/cakto.mjs','server/v5.mjs','server/bridge.mjs','server/friends.mjs']){
   const dst=join(worker,path)
   mkdirSync(dirname(dst),{recursive:true})
   copyFileSync(path,dst)

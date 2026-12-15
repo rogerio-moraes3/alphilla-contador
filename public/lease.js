@@ -110,7 +110,7 @@ async function resume(snapshot) {
 }
 
 export async function request(path, data) {
-  if (!enabled || !['access','otp','login','trial','restore','logout','basic','intent','simulate','transfer','recover'].includes(path)) {
+  if (!enabled || !['access','otp','login','trial','restore','logout','basic','intent','simulate','transfer','recover','challenge'].includes(path)) {
     throw Error('Simulador indisponível.')
   }
   let response

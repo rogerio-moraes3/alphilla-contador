@@ -1,6 +1,7 @@
 import {createHash,randomBytes,sign} from 'node:crypto'
 import {Buffer} from 'node:buffer'
 import {ROUTES} from '../public/plans.js'
+import {friends} from './friends.mjs'
 import {processDelivery} from './cakto.mjs'
 
 const day=86400000
@@ -56,11 +57,17 @@ export async function settle(db,{r,provider,status}){
   const row=await sql(db,`UPDATE OR IGNORE purchases SET provider=?,state=?
     WHERE reference=? AND (provider IS NULL OR provider=?)
     AND (state IN ('open','pending') OR
+      (state='failed' AND ? IN ('refunded','chargeback')) OR
       (state='failed' AND ?='approved' AND NOT EXISTS(SELECT 1 FROM paid b WHERE b.account=purchases.account AND (b.route!='BASIC_DIRECT' OR purchases.route!='BASIC_TO_PREMIUM'))) OR (state='approved' AND ? IN ('refunded','chargeback')))
+    AND (?!='approved' OR route='BASIC_TO_PREMIUM' OR NOT EXISTS(
+      SELECT 1 FROM paid b WHERE b.account=purchases.account AND b.reference!=purchases.reference))
     AND (?!='approved' OR route!='BASIC_TO_PREMIUM' OR EXISTS(
       SELECT 1 FROM paid b WHERE b.account=purchases.account AND b.reference=purchases.base_ref AND b.route='BASIC_DIRECT'))
-    RETURNING state`,provider,status,r,provider,status,status,status).first()
-  return row || await sql(db,'SELECT state FROM purchases WHERE reference=? AND provider=?',r,provider).first() || {state:'review'}
+    RETURNING state`,provider,status,r,provider,status,status,status,status,status).first()
+  if(row)return row
+  const previous=await sql(db,'SELECT state FROM purchases WHERE reference=? AND provider=?',r,provider).first()
+  if(previous&&(previous.state===status||['refunded','chargeback'].includes(previous.state)))return previous
+  return {state:'review'}
 }
 
 export async function api(request,env,provider=null,now=Date.now()){
@@ -98,6 +105,10 @@ export async function api(request,env,provider=null,now=Date.now()){
     const created=await sql(db,'INSERT INTO installs(id,session_hash,trial_end) VALUES(?,?,?) RETURNING *',
       random(),hash(session),now+7*day).first()
     return grant(env,created,now,session)
+  }
+  if(path==='challenge'){
+    const paid=await plan(db,row.id)
+    return friends(db,row.id,now,data,paid?paid.route!=='BASIC_DIRECT':now<row.trial_end,reply,denied)
   }
   if(read||path==='trial'||path==='restore')return grant(env,row,now,key)
   if(path==='transfer'){

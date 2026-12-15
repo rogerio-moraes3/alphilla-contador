@@ -6,7 +6,8 @@ import {settle,api} from '../server/v5.mjs'
 test('Integração privada exige prova independente e não fornece upgrade estático',async()=>{
   const {env}=fixture()
   const proof={orderId:'abc',verifiedBuyer:false}
-  const identity={lookup:async()=>proof}
+  const identity={lookup:async()=>proof,matchesBuyer:async(_,buyer)=>buyer.verified===true}
+  env.CAKTO_CLIENT_ID=env.CAKTO_CLIENT_SECRET=crypto.randomUUID()
   assert.equal(privateBridge(env,identity),null)
   env.CAKTO_MERCHANT_ID='test'
   env.CAKTO_WEBHOOK_SECRET='synthetic'
@@ -34,7 +35,7 @@ test('Integração privada exige prova independente e não fornece upgrade está
   proof.verifiedBuyer=true
   assert.equal(await provider.findVerifiedIntent('abc',{...event,offer:'other'}),null)
   assert.equal((await provider.findVerifiedIntent('abc',event)).amount,2990)
-  const order={id:'abc',sck:proof.reference,commissions:[{type:'producer',userId:'test'}]}
+  const order={customer:{verified:true},id:'abc',sck:proof.reference,commissions:[{type:'producer',userId:'test'}]}
   assert.equal(await provider.resolveBinding({...order,sck:'other'}),null)
   assert.equal(await provider.resolveBinding({...order,commissions:[]}),null)
   assert.deepEqual(await provider.resolveBinding(order),proof)

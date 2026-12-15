@@ -6,8 +6,9 @@ import { unit, PLATFORMS, localDate, day, getPrefs, savePrefs } from './db.js'
 const sections = {
   ...(enabled ? {account:'Acesso e planos'} : {}),
   ...(enabled ? {records:'Recordes e compartilhamento'} : {}),
+  ...(enabled?{challenge:'Jogos e desafios'}:{}),
   shifts:'Jornada', goals:'Meta diária', history:'Histórico e pesquisa', editor:'Editar lançamentos',
-  platforms:'Minhas plataformas', profile:'Como você trabalha?', backup:'Backup e exportação', help:'Ajuda e suporte'
+  platforms:'Minhas plataformas', profile:'Como você trabalha?', backup:'Backup e exportação', help:'Ajuda e suporte',about:'Sobre o Alphilla Contador'
 }
 let direct = '', onRefresh
 window.addEventListener('accesschange', () => {
@@ -18,6 +19,7 @@ let context, section, nestedBack, busy = false
 function menu() {
   onRefresh = null
   section = null
+  setTimeout(()=>document.dispatchEvent(new Event('update-safe')),0)
   nestedBack = null
   window.scrollTo(0,0)
   $('page-title').textContent = 'Configurações'
@@ -35,7 +37,7 @@ function menu() {
       `<button data-section="${key}">${icon(key)}${name}${icon('next')}</button>`).join('')}</nav>
     <button id="install" class="primary" ${context.install.prompt ? '' : 'hidden'}>${icon('backup')} Instalar Alphilla Contador</button>
     <div class="notice">
-      <p>Seus dados ficam neste aparelho. Limpar os dados do navegador ou do aplicativo pode apagar seus registros. Faça backups regularmente.</p>
+      <p>Os registros financeiros ficam neste aparelho. Atualizações normais preservam os dados. Perda, formatação, troca de aparelho ou exclusão do armazenamento podem exigir um backup externo. Recuperar a licença não recupera o histórico financeiro.</p>
       <p id="reminder" hidden></p><p id="offline" role="status"></p>
     </div></div>`
   for (const button of document.querySelectorAll('[data-theme-choice]')) {
@@ -57,6 +59,7 @@ function menu() {
     context.install.prompt = null
     await offer.prompt()
   }
+  if(location.hash.startsWith('#convite='))document.querySelector('[data-section=challenge]')?.append(' · Convite')
   if (enabled) $('access-status').textContent = statusLabel()
   const reminder = $('reminder')
   import('./backup.js').then(m => m.reminderText()).then(text => {
@@ -132,6 +135,16 @@ async function navigate(key,add=false) {
   $('content').replaceChildren(root)
   $('page-title').textContent = direct && key!=='account' ? (direct === 'ride' ? 'Receitas' : 'Despesas') : sections[key]
   window.scrollTo(0,0)
+  if(key==='about'){
+    const m=await import('./updates.js')
+    if(root.isConnected)m.about(root,k=>navigate(k).catch(context.report))
+    return
+  }
+  if(key==='challenge'){
+    const m=await import('./challenge.js')
+    if(root.isConnected)await m.open(root,context)
+    return
+  }
   if(key==='help'){
     const m=await import('./help.js')
     if(root.isConnected)m.help(root,context,()=>navigate('account'))

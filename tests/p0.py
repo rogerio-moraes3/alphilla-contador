@@ -16,7 +16,7 @@ def run_p0(b,url,folder=None):
     for f in ['platforms.js','settings.js','app.js','db.js','style.css','history.js','index.html','sw.js']:
         data=subprocess.check_output(['git','show','bc1a661:public/'+f])
         if f=='index.html':
-            head=fresh[f].split(b'<meta charset')[0].replace(b'content="v6.1"',b'content="v6"')
+            head=fresh[f].split(b'<meta charset')[0].replace(b'content="v6.2"',b'content="v6"')
             data=head+b'<meta charset'+data.split(b'<meta charset',1)[1]
         if f=='sw.js':
             tag=re.search(rb'preview-[0-9a-f]+-',fresh[f])[0]
@@ -78,17 +78,17 @@ def run_p0(b,url,folder=None):
     print('V6 catálogo incompleto bloqueou início. Módulo ausente reproduziu tela inerte.')
     for name,data in fresh.items():(folder/name).write_bytes(data)
     c.set_offline(False)
-    # SW antigo serve db.js da V6, mas busca app.js da V6.1 pela rede.
+    # SW antigo serve db.js da V6, mas busca app.js da V6.2 pela rede.
     # A recuperação precisa acontecer sem link manual ou segunda abertura.
     p.goto(url,wait_until='commit')
-    expect(p.locator('meta[name=alphilla-preview][content="v6.1"]')).to_have_count(1,timeout=30000)
+    expect(p.locator('meta[name=alphilla-preview][content="v6.2"]')).to_have_count(1,timeout=30000)
     home();allowed(p,True);check_user()
     expect(p.locator('#cards')).to_contain_text('Rogério')
     c.set_offline(True)
     p.reload();home();check_user()
     for k in ['entries','goals','shifts']:assert backup(p)[k]==before[k]
     restore('Uber')
-    print('Atualização V6 → V6.1, mesma sessão, prazo, metas, registros e reabertura offline OK')
+    print('Atualização V6 → V6.2, mesma sessão, prazo, metas, registros e reabertura offline OK')
     custom=next(x['id'] for x in backup(p)['prefs']['catalog'] if x['name']=='Rogério')
     drop(custom);restore(custom)
  else:

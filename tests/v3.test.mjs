@@ -14,7 +14,7 @@ test('Assinatura Cakto sobre bytes originais, repetição, validade e configura�
   assert.deepEqual(ok,verifyDelivery(raw,headers,secret,now))
   for(const check of [()=>verifyDelivery(Buffer.concat([raw,Buffer.from(' ')]),headers,secret,now),
     ()=>verifyDelivery(raw,headers,secret,now+301000),()=>verifyDelivery(raw,headers,'invalid',now)])assert.throws(check)
-  assert.equal(checkoutConfig({}).missing.length,16)
+  assert.equal(checkoutConfig({}).missing.length,13)
   assert.equal(checkoutConfig({}).enabled,false)
 })
 
@@ -48,7 +48,7 @@ test('Pedido reconfirmado por interface de teste, titular, preço e estorno',asy
   const {inspectOrder}=await import('../server/cakto.mjs')
   const env={CAKTO_MERCHANT_ID:'loja',CAKTO_BASIC_TO_PREMIUM_PRODUCT_ID:'p',CAKTO_BASIC_TO_PREMIUM_OFFER_ID:'o'}
   const intent={route:'BASIC_TO_PREMIUM',account:'ana',reference:'ref',created:1,expires:10000,base_ref:'base'}
-  const order={id:'ord',currency:'BRL',type:'unique',product:{id:'p'},offer_type:'main',discount:'0.00',baseAmount:'20.00',
+  const order={id:'ord',currency:'BRL',type:'unique',product:{id:'p'},offer_type:'main',discount:'0.00',baseAmount:'20.00',amount:'20.00',
     paidAt:new Date(5000).toISOString(),status:'paid'}
   const proof={orderId:'ord',merchant:'loja',offer:'o',account:'ana',reference:'ref',activeBasic:'base'}
   const inspect=async()=> (await inspectOrder({orderId:'ord'},intent,{env,token:'ficticio',

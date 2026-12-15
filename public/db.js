@@ -253,7 +253,7 @@ export function startup(){
       Object.assign(goal,goalFields(config))
       stores.goals.put(goal)
     }
-    return {config,date,data:{entries:rows.sort(latest),goal}}
+    return {config,date,upgraded:!!done,data:{entries:rows.sort(latest),goal}}
   })
 }
 export const getPrefs = () => run(['settings'], false, ({ settings }) => prefsOf(settings))
@@ -551,6 +551,7 @@ export function toCSV({ entries, goals, prefs={} }) {
 }
 
 // Leitura em blocos no Worker de recordes. Não guarda descrições no resumo.
+export const goalsBefore=date=>run(['goals'],false,({goals})=>read(goals.getAll(IDBKeyRange.upperBound(date,true))))
 export async function scanRides(before,visit) {
   let cursor
   do {

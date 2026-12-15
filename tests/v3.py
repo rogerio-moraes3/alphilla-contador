@@ -109,7 +109,7 @@ def check(ctx,peer,url):
     ctx.set_offline(False)
     allowed(p,True)
     tap(p,'#settings')
-    expect(p.locator('[data-section=challenge]')).to_have_count(0)
+    expect(p.locator('[data-section=challenge]')).to_have_count(1)
 
 if __name__=='__main__':
     with simulator() as url,sync_playwright() as pw:

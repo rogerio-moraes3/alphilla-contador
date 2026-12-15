@@ -6,7 +6,30 @@ import { applyTheme } from './theme.js'
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache:'none' })
+    .then(reg=>{
+      const show=()=>{if(reg.waiting&&navigator.serviceWorker.controller)
+        import('./updates.js').then(m=>m.offer(reg)).catch(()=>{})}
+      reg.addEventListener('updatefound',()=>{
+        const sw=reg.installing
+        sw?.addEventListener('statechange',()=>{if(sw.state==='installed')setTimeout(show,0)})
+      })
+      window.addEventListener('online',()=>reg.update().catch(()=>{}))
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)show()})
+      document.addEventListener('update-safe',show)
+      setTimeout(show,500)
+    })
     .catch(() => notify('Modo offline indisponível. Reconecte e reabra o app.'))
+}
+let writing=0
+function track(task){
+  writing++
+  document.body.dataset.saving=''
+  task.finally(()=>{
+    if(!--writing){
+      delete document.body.dataset.saving
+      document.dispatchEvent(new Event('update-safe'))
+    }
+  }).catch(()=>{})
 }
 let prefs, displayedDate, currentGoal, revision = 0, toastTimer, pendingForm = false
 const weekday = new Intl.DateTimeFormat('pt-BR', { weekday:'long' })
@@ -239,6 +262,7 @@ async function saveForm(form, entry) {
   } catch (error) { report(error) }
   finally {
     pendingForm = false
+    document.dispatchEvent(new Event('update-safe'))
     buttons.forEach(button => button.disabled = false)
   }
 }
@@ -259,7 +283,7 @@ $('cards').onclick = event => {
     return
   }
   const operation = putEntry({type:'ride',platform:plus,amount:null})
-  operation.then(changed).catch(report)
+  track(operation.then(changed).catch(report))
 }
 document.querySelector('.switch').onclick = event => {
   const choice = event.target.closest('button')
@@ -268,7 +292,7 @@ document.querySelector('.switch').onclick = event => {
   if (prefs.values === values) return
   prefs.values = values
   renderMode()
-  savePrefs({ values }).then(changed).catch(err => { report(err); checkDate(true) })
+  track(savePrefs({ values }).then(changed).catch(err => { report(err); checkDate(true) }))
 }
 $('cancel-ride').onclick = resetRide
 $('no-value').onclick = () => saveForm($('ride'), {type:'ride',platform:$('platform').dataset.id,amount:null})
@@ -342,6 +366,16 @@ if(!startup||!archived){
   render(initial.data,initial.date)
   navigator.storage?.persist?.().catch(()=>{})
   $('home').inert = false
+  try{
+    const info=JSON.parse(document.querySelector('meta[name=release]')?.content||'null')
+    if(info){
+      const old=localStorage.getItem('alphilla.build')
+      if(old!==info.build){
+        localStorage.setItem('alphilla.build',info.build)
+        if(old||initial.upgraded)notify('Atualização concluída · '+info.version)
+      }
+    }
+  }catch{}
   try{
     if(!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches&&!localStorage.getItem('install-guide')){
       import('./help.js').then(m=>{if($('admin').hidden&&!document.querySelector('dialog[open]'))m.guide(install)}).catch(()=>{})

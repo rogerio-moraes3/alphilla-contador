@@ -77,7 +77,7 @@ for(const route of ['PREMIUM_POPUP','PREMIUM_DIRECT'])test(route+' com webhook e
     findVerifiedIntent:async()=>order,
     resolveBinding:async()=>({orderId:'o',merchant:'shop',offer:'offer',account:order.account,reference:order.reference}),
     transport:async()=>Response.json({id:'o',currency:'BRL',type:'unique',product:{id:'product'},offer_type:'main',
-      discount:'0.00',baseAmount:route==='PREMIUM_POPUP'?'39.90':'49.90',paidAt:new Date(t).toISOString(),status:'paid'})}
+      discount:'0.00',amount:route==='PREMIUM_POPUP'?'39.90':'49.90',baseAmount:route==='PREMIUM_POPUP'?'39.90':'49.90',paidAt:new Date(t).toISOString(),status:'paid'})}
   const call=client(env,provider)
   await call('trial')
   if(route==='PREMIUM_POPUP')await call('intent',{route},t,409)

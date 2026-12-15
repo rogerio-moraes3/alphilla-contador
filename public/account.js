@@ -28,7 +28,7 @@ export function openAccount(root,ctx) {
       ${info.active && info.state.endsWith('_LIFETIME')?button('transfer','Gerar código para outro aparelho'):''}
       ${recovery?`<p>Guarde em segredo. Válido uma vez por 10 minutos.</p><code style="overflow-wrap:anywhere">${escapeHTML(recovery)}</code>`:''}
       <details><summary>Recuperar licença</summary>
-      <p>Gere um código no aparelho anterior. Transfira o histórico separadamente com o backup JSON.</p>
+      <p>Abra pelo ícone instalado. Gere um código no aparelho anterior. Recuperar a licença não recupera o histórico. Transfira o histórico separadamente com o backup JSON.</p>
       <label>Código de transferência<input id="transfer-code" autocomplete="off"></label>
       ${button('recover','Ativar neste aparelho')}</details>`)
   }
@@ -37,7 +37,7 @@ export function openAccount(root,ctx) {
     if (info.state === 'PREMIUM_LIFETIME') return ''
     if (info.state === 'BASIC_LIFETIME') return panel('<p>Upgrade para Premium temporariamente indisponível.</p>')
     if (selection) return panel(`<h3>Você escolheu Basic</h3>
-      <p>Quer trocar pelo Premium por ${money(prices.PREMIUM_POPUP)} no total? A oferta substitui o Basic.</p><p>Inclui recordes e compartilhamento de desempenho.</p>
+      <p>Quer trocar pelo Premium por ${money(prices.PREMIUM_POPUP)} no total? A oferta substitui o Basic.</p><p>Inclui PDF, recordes e compartilhamento de desempenho.</p>
       ${button('offer','Premium por ' + money(prices.PREMIUM_POPUP),'primary')}
       ${button('decline','Manter Basic por ' + money(prices.BASIC_DIRECT))}
       ${button('cancel','Voltar aos planos','')}`)
