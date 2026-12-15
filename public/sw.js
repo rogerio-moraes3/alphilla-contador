@@ -1,5 +1,5 @@
 // Execute python tools/version.py a cada publicação após alterar o aplicativo.
-const VERSION = '0a195ba00f78b074'
+const VERSION = '0f5ad77b024645ad'
 const PREFIX = 'alphilla-contador-shell-'
 const CACHE = PREFIX + VERSION
 const FILES = [

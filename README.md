@@ -1,5 +1,7 @@
 # Alphilla Contador · homologação V3
 
+> **Homologação V5** · Consulte [V5.md](V5.md) para preços, build e limites atuais. A documentação anterior descreve outras versões. Não publique a pasta public diretamente.
+
 Ramo local `homologacao/contador-v3`. Veja [progresso e testes](PROGRESSO.md) e [lojas futuras](LOJAS.md). Para testar com **dados fictícios**, no PowerShell defina `$env:ALPHILLA_DEV_DIR = Join-Path $env:TEMP 'alphilla-contador-homologacao-v3'`, execute `node server/dev.mjs 8787` e abra http://127.0.0.1:8787/ no computador. A opção Configurações → Acesso e planos usa contas de simulação. Ative os sete dias para conferir o Premium e use um perfil de navegador separado para o segundo participante. Convites são locais. Nunca publique este servidor. Os preços ficam em `public/plans.js`. A publicação anterior não foi alterada.
 
 As notas abaixo descrevem o ponto de recuperação V2. Os recursos Premium, a agenda e a verificação experimental da Cakto foram adicionados apenas na V3.

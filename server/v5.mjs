@@ -34,7 +34,7 @@ async function grant(env,row,now,session){
 
 // A permissão de criar um pedido depende da oferta ou da compra Basic nesta instalação.
 export async function reserve(db,row,{route,selection},now){
-  if(typeof route!=='string'||!Object.hasOwn(ROUTES,route))return null
+  if(typeof route!=='string'||!Object.hasOwn(ROUTES,route)||selection!=null&&typeof selection!=='string')return null
   const upgrade=route==='BASIC_TO_PREMIUM'
   const offer=['BASIC_DIRECT','PREMIUM_POPUP'].includes(route)
   const ref=random()
@@ -44,7 +44,6 @@ export async function reserve(db,row,{route,selection},now){
       AND (?=0 OR (selection=? AND offer_until>?))
       AND NOT EXISTS(SELECT 1 FROM paid WHERE account=id AND route!='BASIC_DIRECT')
       AND ?=EXISTS(SELECT 1 FROM paid WHERE account=id AND route='BASIC_DIRECT')
-
     RETURNING *`,ref,route,ROUTES[route],now,now+day,offer?selection||null:null,row.id,row.session_hash,
     +offer,selection||null,now,+upgrade).first()
 }
@@ -52,7 +51,7 @@ export async function reserve(db,row,{route,selection},now){
 // Estado canônico por pedido. Novas entregas idênticas são inócuas.
 // Um estorno prevalece mesmo se chegar antes da notificação de aprovação.
 export async function settle(db,{r,provider,status}){
-  if(!['approved','failed','pending','refunded','chargeback'].includes(status))return {state:'review'}
+  if(!r||!provider||!['approved','failed','pending','refunded','chargeback'].includes(status))return {state:'review'}
   const row=await sql(db,`UPDATE OR IGNORE purchases SET provider=?,state=?
     WHERE reference=? AND (provider IS NULL OR provider=?)
     AND (state IN ('open','pending') OR (state='approved' AND ? IN ('refunded','chargeback')))
@@ -77,6 +76,7 @@ export async function api(request,env,provider=null,now=Date.now()){
   if(request.method!==(read?'GET':'POST')||(!read && (request.headers.get('origin')!==origin ||
     request.headers.get('content-type')!=='application/json')) ||
     (request.headers.has('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin'))return denied('Origem inválida.',403)
+  if(Number(request.headers.get('content-length'))>512)return denied()
   const body=read?'{}':await request.text()
   if(body.length>512)return denied()
   const data=JSON.parse(body)

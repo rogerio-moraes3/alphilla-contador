@@ -54,13 +54,13 @@ def benchmark(browser,files):
                 session.send("Emulation.setCPUThrottlingRate",{"rate":4})
                 session.send('Runtime.enable')
                 cold=opened(page,url)
+                boot=page.evaluate(r"""() => [...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
+                  .filter(e=>/\.(js|css)$|\/$/.test(e.name)).map(e=>[e.name.split('/').pop()||'index.html',e.encodedBodySize,e.transferSize])""")
                 ready(page)
                 try: until(page,'() => !!navigator.serviceWorker.controller',timeout=20000)
                 except AssertionError:
                     print(paths,page.evaluate("async () => (await navigator.serviceWorker.getRegistrations()).map(x=>[x.scope,x.installing?.state,x.active?.state,x.waiting?.state])"),page.url)
                     raise
-                boot=page.evaluate(r"""() => [...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
-                  .filter(e=>/\.(js|css)$|\/$/.test(e.name)).map(e=>[e.name.split('/').pop()||'index.html',e.encodedBodySize,e.transferSize])""")
                 shell=sum(len(files[p]) for p in paths)
                 assert set(paths)==set(files)-{'lease.js','account.js','records.js','challenge.js','plans.js'}
                 if 'access.js' in files:
