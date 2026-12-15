@@ -72,7 +72,7 @@ function serveStatic(path,res,publicKey) {
   const type = mime[extname(name)]
   requireThat(name === basename(name) && /^[A-Za-z0-9_-]+\.[a-z]+$/.test(name) && type,'Arquivo indisponível.',404)
   let body
-  try { body = readFileSync(join(ROOT,'public',name)) }
+  try { body = readFileSync(name==='account.js'?join(ROOT,'server','simulator-ui.js'):join(ROOT,'public',name)) }
   catch { requireThat(false,'Arquivo indisponível.',404) }
   const key = JSON.stringify(publicKey)
   if (name === 'index.html') {

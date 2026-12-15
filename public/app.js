@@ -1,5 +1,5 @@
 import { PLATFORMS, init, localDate, day, getPrefs, putEntry, undoRide, savePrefs, setWritePolicy } from './db.js'
-import { canWrite, initAccess, premium } from './access.js'
+import { cloud, canWrite, initAccess, premium } from './access.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
 
@@ -15,7 +15,8 @@ const cards = new Map()
 setWritePolicy(canWrite)
 function writable() {
   if (canWrite()) return true
-  notify('Somente leitura. Consulte seu acesso em Configurações.')
+  if (cloud) showAdmin('account')
+  else notify('Somente leitura. Consulte seu acesso em Configurações.')
   return false
 }
 let copying = false, dayEmpty = false
@@ -274,7 +275,6 @@ try {
   applyTheme(prefs.theme)
   await refresh()
   $('home').inert = false
-  if (/^#convite=[\w-]{32}$/.test(location.hash)) notify('Convite recebido. Abra Configurações → Desafios.')
 } catch (error) {
   console.error(error)
   $('home').inert = false

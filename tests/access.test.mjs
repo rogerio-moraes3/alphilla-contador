@@ -78,8 +78,8 @@ test('Ativação explícita de 7 × 24 h com UTC do servidor, sem débito, únic
 })
 
 for (const [route,amount,license] of [
-  ['BASIC_DIRECT',1990,'BASIC_LIFETIME'],['PREMIUM_DIRECT',2990,'PREMIUM_LIFETIME'],
-  ['PREMIUM_POPUP',2490,'PREMIUM_LIFETIME'],['BASIC_TO_PREMIUM',1000,'PREMIUM_LIFETIME']
+  ['BASIC_DIRECT',2990,'BASIC_LIFETIME'],['PREMIUM_DIRECT',4990,'PREMIUM_LIFETIME'],
+  ['PREMIUM_POPUP',3990,'PREMIUM_LIFETIME'],['BASIC_TO_PREMIUM',2000,'PREMIUM_LIFETIME']
 ]) test(route+' valida centavos, Pix pendente, aprovação, recuperação, uma única concessão e reembolso',t=>{
   const {api,token,paidBasic,move} = fixture(t)
   const upgrade = route === 'BASIC_TO_PREMIUM'
@@ -116,7 +116,7 @@ for (const [route,amount,license] of [
   assert.equal(api.access(again).state,refunded.state)
 })
 
-test('Oferta de R$ 24,90 é exclusiva da escolha Basic e jamais cumulativa',t=>{
+test('Oferta de R$ 39,90 é exclusiva da escolha Basic e jamais cumulativa',t=>{
   const {api,token,move} = fixture(t)
   const other = api.login('caio')
   assert.throws(()=>api.createIntent(token,'PREMIUM_POPUP'))
@@ -128,14 +128,14 @@ test('Oferta de R$ 24,90 é exclusiva da escolha Basic e jamais cumulativa',t=>{
   assert.throws(()=>api.createIntent(token,'PREMIUM_POPUP',previous.selection))
   const selection = api.selectBasic(token).selection
   const discounted = api.createIntent(token,'PREMIUM_POPUP',selection)
-  assert.equal(discounted.amount,2490)
+  assert.equal(discounted.amount,3990)
   assert.throws(()=>api.createIntent(token,'BASIC_DIRECT',selection))
   api.simulate(token,discounted.reference,'failed')
   assert.equal(api.access(token).state,'NOT_ACTIVATED')
   assert.throws(()=>api.createIntent(token,'BASIC_DIRECT',selection))
   const declined = api.selectBasic(token).selection
   const basic = api.createIntent(token,'BASIC_DIRECT',declined)
-  assert.equal(basic.amount,1990)
+  assert.equal(basic.amount,2990)
   assert.equal(api.simulate(token,basic.reference,'approved').state,'BASIC_LIFETIME')
 })
 
@@ -199,7 +199,7 @@ test('Rejeita associação, loja, produto, moeda, valor, SKU e referência diver
   const {reference} = basic()
   for (const mismatch of [
     {account:'bia'},{merchant:'outra'},{product:'diferente'},{currency:'USD'},
-    {amount:1000},{amount:'1990'},{sku:'PREMIUM_DIRECT'},{sku:'BASIC_TO_PREMIUM'}
+    {amount:2000},{amount:'2990'},{sku:'PREMIUM_DIRECT'},{sku:'BASIC_TO_PREMIUM'}
   ]) {
     assert.equal(reconcile(fixtures.capture(reference,'approved',first,mismatch)),'review')
     assert.equal(api.access(token).lease,null)

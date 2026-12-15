@@ -49,10 +49,10 @@ O servidor assina uma autorização offline temporária em JWS compacto com ES25
 
 | Código interno | Valor total da intenção | Prova exigida |
 | --- | ---: | --- |
-| BASIC_DIRECT | R$ 19,90 | Seleção Basic válida, sem licença paga. |
-| PREMIUM_POPUP | R$ 24,90 | Mesma seleção válida, consumida em substituição ao Basic. |
-| PREMIUM_DIRECT | R$ 29,90 | Sem licença paga ou seleção vinculada. |
-| BASIC_TO_PREMIUM | R$ 10,00 | Compra Basic já aprovada e ativa na mesma conta. O pedido original fica vinculado ao adicional. |
+| BASIC_DIRECT | R$ 29,90 | Seleção Basic válida, sem licença paga. |
+| PREMIUM_POPUP | R$ 39,90 | Mesma seleção válida, consumida em substituição ao Basic. |
+| PREMIUM_DIRECT | R$ 49,90 | Sem licença paga ou seleção vinculada. |
+| BASIC_TO_PREMIUM | R$ 20,00 | Compra Basic já aprovada e ativa na mesma conta. O pedido original fica vinculado ao adicional. |
 
 O servidor não aceita preço, moeda, emissor, data ou identidade de terceiro definidos pelo cliente. Cada intenção dura 15 minutos e só pode haver uma pendente vigente por conta. Este prazo serve para o laboratório e não define validade comercial de Pix. No upgrade, a titularidade é conferida ao criar a intenção, antes da tentativa de pagamento simulado e novamente na entrega. O cliente pode consultar o pedido pendente após entrar novamente. Os três caminhos Premium chegam ao mesmo estado.
 

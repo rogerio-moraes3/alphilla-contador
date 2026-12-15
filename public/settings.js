@@ -5,13 +5,13 @@ import { PLATFORMS, localDate, day, getPrefs, savePrefs } from './db.js'
 
 const sections = {
   ...(enabled ? {account:'Acesso e planos'} : {}),
-  ...(enabled ? {records:'Recordes e compartilhamento',challenge:'Desafios'} : {}),
+  ...(enabled ? {records:'Recordes e compartilhamento'} : {}),
   shifts:'Jornada', goals:'Meta diária', history:'Histórico e pesquisa', editor:'Editar lançamentos',
   platforms:'Plataformas e filtros', backup:'Backup e exportação'
 }
 let direct = '', onRefresh
 window.addEventListener('accesschange', () => {
-  if (!premium() && ['records','challenge'].includes(section) && !$('admin').hidden) menu()
+  if (!premium() && section==='records' && !$('admin').hidden) menu()
   if ($('access-status')) $('access-status').textContent = statusLabel()
 })
 let context, section, nestedBack, busy = false
@@ -78,7 +78,8 @@ export function openSettings(ctx, kind) {
   context = ctx
   $('admin').hidden = false
   $('home').hidden = true
-  if (direct) navigate('history').catch(context.report)
+  if (kind==='account') navigate('account').catch(context.report)
+  else if (direct) navigate('history').catch(context.report)
   else menu()
 }
 export function closeSettings() {
@@ -128,16 +129,16 @@ async function navigate(key) {
   section = key
   const root = document.createElement('div')
   $('content').replaceChildren(root)
-  $('page-title').textContent = direct ? (direct === 'ride' ? 'Receitas' : 'Despesas') : sections[key]
+  $('page-title').textContent = direct && key!=='account' ? (direct === 'ride' ? 'Receitas' : 'Despesas') : sections[key]
   window.scrollTo(0,0)
-  if (['records','challenge'].includes(key)) {
-    if (!premium() && key!=='challenge') {
+  if (key==='records') {
+    if (!premium()) {
       root.innerHTML='<section class="stack panel"><h2>Disponível no Premium e no teste ativo</h2><button class="primary">Acesso e planos</button></section>'
       root.querySelector('button').onclick=()=>navigate('account').catch(context.report)
       return
     }
-    const module = key==='records' ? await import('./records.js') : await import('./challenge.js')
-    if (root.isConnected && (premium() || key==='challenge')) await module.open(root,context)
+    const module = await import('./records.js')
+    if (root.isConnected && premium()) await module.open(root,context)
     return
   }
   if (key === 'editor' || key === 'history') {

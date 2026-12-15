@@ -8,7 +8,7 @@ const FORMAT = 1
 const LAST_MS = 253402300799999 // 31/12/9999, 23h59min59s999 UTC
 const ALL = ['entries', 'goals', 'settings']
 const ARCHIVE = [...ALL, 'shifts']
-let allowed = () => typeof document === 'undefined' || !document.querySelector('meta[name="alphilla-dev"]')
+let allowed = () => typeof document === 'undefined' || !document.querySelector('meta[name="alphilla-dev"],meta[name="alphilla-preview"]')
 export function setWritePolicy(checkAccess) { allowed = checkAccess }
 function requireWrite() {
   check(allowed(), 'Somente leitura. Veja seu acesso em Configurações.')

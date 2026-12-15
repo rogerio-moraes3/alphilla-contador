@@ -1,6 +1,7 @@
 // Simulador sob controle dos testes. Nunca abre conexão de rede e nunca recebe credenciais.
 import { createHmac, randomUUID, randomBytes, timingSafeEqual } from 'node:crypto'
 
+import {ROUTES} from '../public/plans.js'
 export function fakeProvider(db) {
   const secret = randomBytes(32)
   const mac = text => createHmac('sha256',secret).update(text).digest()
@@ -16,7 +17,7 @@ export function fakeProvider(db) {
     if (!row) throw Error('Pedido fictício inexistente')
     const old = db.prepare('SELECT id FROM fixture_orders WHERE original_ref=?').get(reference)
     const order_id = old?.id ?? randomUUID()
-    const amount = { BASIC_DIRECT:1990, PREMIUM_POPUP:2490, PREMIUM_DIRECT:2990, BASIC_TO_PREMIUM:1000 }[row.route]
+    const amount = ROUTES[row.route]
     const paid_at = status === 'approved' ? (lookup(order_id)?.paid_at ?? time) : null
     const canonical = { account:row.account, merchant:'fixture-merchant', product:'alphilla-contador',
       currency:'BRL', amount, sku:row.route, reference, status, paid_at, ...overrides, order_id }

@@ -109,7 +109,7 @@ async function resume(snapshot) {
 }
 
 export async function request(path, data) {
-  if (!enabled || !['access','otp','login','trial','restore','logout','basic','intent','simulate','challenge'].includes(path)) {
+  if (!enabled || !['access','otp','login','trial','restore','logout','basic','intent','simulate','transfer','recover'].includes(path)) {
     throw Error('Simulador indisponível.')
   }
   let response
@@ -155,7 +155,7 @@ export async function reconcile(path='access', data) {
       if (dev !== !cloud || !Number.isSafeInteger(server_now) ||
           (path === 'login' && !cloud && account !== data.account) ||
           (path === 'logout' && account !== null) ||
-          (['trial','simulate','restore'].includes(path) && current.account !== account)) throw Error()
+          (!cloud && ['trial','simulate','restore'].includes(path) && current.account !== account)) throw Error()
       if (ACTIVE.has(state)) {
         next = await verify(lease,account)
         if (next.state !== state || next.iat > server_now + 5000 || server_now >= next.exp ||
@@ -174,6 +174,7 @@ export async function reconcile(path='access', data) {
     }
     if (id !== revision) return
     current = next
+    if(cloud && state.endsWith('_LIFETIME'))sessionStorage.removeItem('alphilla.pending')
     lastIntent = result.lastIntent
     issued = high = server_now
     anchor = performance.now()
@@ -186,7 +187,11 @@ export async function reconcile(path='access', data) {
 }
 
 function refresh() {
-  if (!pending && navigator.onLine && !document.hidden) reconcile().catch(()=>{})
+  if (pending || !navigator.onLine || document.hidden) return
+  const first = cloud && !current.account && !read(CLOCK) && !cached
+  const run = () => first ? reconcile('trial',{}) : reconcile()
+  const task = first && navigator.locks ? navigator.locks.request('alphilla-start',run) : run()
+  task.catch(()=>{})
 }
 export async function start() {
   if (!enabled) return
@@ -196,14 +201,15 @@ export async function start() {
   })
   window.addEventListener('pagehide',mark)
   window.addEventListener('online',refresh)
+  if(cloud) window.addEventListener('pageshow',()=>{if(sessionStorage.getItem('alphilla.pending'))refresh()})
   document.addEventListener('visibilitychange', () => {
     mark()
-    if (!document.hidden && (invalid || Date.now() - lastSync > 60000)) refresh()
+    if (!document.hidden && (invalid || Date.now() - lastSync > 60000 || (cloud && !writable()))) refresh()
   })
   setInterval(() => {
     mark()
     if (lastLabel !== label()) notify()
-    if (Date.now() - lastSync > 900000) refresh()
+    if (Date.now() - lastSync > (cloud ? 21600000 : 900000)) refresh()
   },15000)
   // A validação em segundo plano não bloqueia a abertura ou o registro.
   refresh()
