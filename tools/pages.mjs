@@ -8,7 +8,7 @@ export function build(folder,pem){
   const tag=createHash('sha256').update(key).digest('hex').slice(0,16)
   cpSync('public',folder,{recursive:true})
   const edit=(name,fn)=>writeFileSync(folder+'/'+name,fn(readFileSync(folder+'/'+name,'utf8')))
-  edit('index.html',s=>s.replace('<head>',`<head><link rel="modulepreload" href="./lease.js"><meta name="alphilla-preview" content="v6"><meta name="alphilla-key" content='${key}'>`))
+  edit('index.html',s=>s.replace('<head>',`<head><link rel="modulepreload" href="./lease.js"><meta name="alphilla-preview" content="v6.1"><meta name="alphilla-key" content='${key}'>`))
   edit('sw.js',s=>s.replace("const VERSION = '","const VERSION = 'preview-"+tag+"-"))
   writeFileSync(folder+'/_routes.json',JSON.stringify({version:1,include:['/api/*'],exclude:[]}))
   writeFileSync(folder+'/_headers','/*\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  X-Robots-Tag: noindex\n')

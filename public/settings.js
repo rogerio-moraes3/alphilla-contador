@@ -74,11 +74,12 @@ function menu() {
 export function refreshReport() { if (!document.hidden) onRefresh?.() }
 export function openSettings(ctx, kind) {
   $('admin').classList.toggle('quick',!!kind)
-  direct = kind
+  direct = kind==='add-platform'?'':kind
   context = ctx
   $('admin').hidden = false
   $('home').hidden = true
-  if (kind==='account') navigate('account').catch(context.report)
+  if(kind==='add-platform')navigate('platforms',true).catch(context.report)
+  else if (kind==='account') navigate('account').catch(context.report)
   else if (direct) navigate('history').catch(context.report)
   else menu()
 }
@@ -125,7 +126,7 @@ function confirmAction(message, restoring = false) {
     dlg.showModal()
   })
 }
-async function navigate(key) {
+async function navigate(key,add=false) {
   section = key
   const root = document.createElement('div')
   $('content').replaceChildren(root)
@@ -166,7 +167,7 @@ async function navigate(key) {
       if (root.isConnected) goalsPage(root,goal)
     } else if(key==='profile'||key==='platforms'){
       const m=await import('./platforms.js')
-      if(root.isConnected)m.open(root,prefs,key,save,()=>navigate('history'))
+      if(root.isConnected)m.open(root,prefs,key,save,()=>navigate('history'),confirmAction,add)
     }
   }
 }

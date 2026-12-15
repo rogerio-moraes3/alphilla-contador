@@ -1,4 +1,4 @@
-import { PLATFORMS, localDate, day, getPrefs, putEntry, configure, BASE, unit, activity, typeName, titleOf, colorOf, restoreEntry, savePrefs, setWritePolicy } from './db.js'
+import { startup,archived,PLATFORMS, localDate, day, getPrefs, putEntry, configure, BASE, unit, activity, typeName, titleOf, colorOf, restoreEntry, savePrefs, setWritePolicy } from './db.js'
 import { cloud, canWrite, initAccess, premium } from './access.js'
 import { $, icon, money, brDate, parseMoney } from './ui.js'
 import { applyTheme } from './theme.js'
@@ -61,11 +61,10 @@ let layoutKey
 function buildCards(){
   const key=JSON.stringify([prefs.catalog,prefs.profile])
   if(layoutKey===key)return
-  layoutKey=key
   configure(prefs)
-  cards.clear()
-  $('cards').replaceChildren()
+  const next=new Map(),fragment=document.createDocumentFragment()
   for (const name of PLATFORMS) {
+    if(archived(name))continue
     const i=BASE.indexOf(name)
     const card = document.createElement('article')
     card.className = 'platform panel'
@@ -79,10 +78,17 @@ function buildCards(){
     text.style.color=colorOf(name)
     card.querySelector('[data-minus]').ariaLabel='Corrigir ou excluir registro de '+titleOf(name)
     card.querySelector('[data-plus]').ariaLabel='Adicionar '+unit()+' de '+titleOf(name)
-    cards.set(name, card)
-    $('cards').append(card)
+    next.set(name,card)
+    fragment.append(card)
   }
-  $('cards').insertAdjacentHTML('beforeend','<p id="empty" class="panel empty" hidden>Ative uma plataforma em Configurações para começar.</p>')
+  const empty=document.createElement('div')
+  empty.id='empty';empty.className='panel empty stack';empty.hidden=true
+  empty.innerHTML='<p>Adicione uma plataforma ou reative uma em Minhas plataformas.</p><button class="primary" id="empty-add">Adicionar plataforma</button>'
+  fragment.append(empty)
+  $('cards').replaceChildren(fragment)
+  cards.clear()
+  for(const [id,card] of next)cards.set(id,card)
+  layoutKey=key
 }
 function render({ entries, goal }, date) {
   if (date !== displayedDate || (dayEmpty && entries.length)) setTimeout(scheduleCopy,3500)
@@ -153,8 +159,9 @@ function renderMode() {
     card.hidden = prefs.hidden.includes(name)
     card.querySelector('small').hidden = !prefs.values
   }
-  $('cards').classList.toggle('extra',PLATFORMS.length-prefs.hidden.length>4)
-  $('empty').hidden = prefs.hidden.length !== PLATFORMS.length
+  const visible=[...cards.values()].filter(card=>!card.hidden).length
+  $('cards').classList.toggle('extra',visible>4)
+  $('empty').hidden = visible>0
   $('warning').hidden = prefs.values || currentGoal?.goalType !== 'revenue'
 }
 async function refresh(withPrefs = false) {
@@ -239,6 +246,7 @@ $('expense-tab').onclick = () => switchTab(false)
 $('cards').onclick = event => {
   const button = event.target.closest('button')
   if (!button || !writable()) return
+  if(button.id==='empty-add')return showAdmin('add-platform')
   const { plus, minus } = button.dataset
   if (plus && prefs.values) return rideForm(plus)
   if(minus){
@@ -297,7 +305,10 @@ async function showAdmin(reportType = '',filter='') {
     if (pendingForm || !$('admin').hidden) return
     history.pushState({settings:true},'')
     admin.openSettings({filter,undo,notify,changed,report,install,close:() => history.back()},reportType)
-  } catch { notify('Configurações indisponíveis. Verifique o cache offline e tente novamente.') }
+  } catch {
+    if(!$('admin').hidden)admin?.closeSettings()
+    notify('Configurações indisponíveis. Reconecte e reabra o aplicativo.')
+  }
   finally { opening = false }
 }
 $('settings').onclick = () => showAdmin()
@@ -320,7 +331,10 @@ document.addEventListener('visibilitychange', () => admin?.refreshReport())
 setInterval(() => { if (!document.hidden) checkDate() },1000)
 prepare()
 try {
-  await Promise.all([refresh(true),initAccess().catch(report)])
+  const [initial]=await Promise.all([startup(),initAccess().catch(report)])
+  prefs=initial.config
+  applyTheme(prefs.theme)
+  render(initial.data,initial.date)
   navigator.storage?.persist?.().catch(()=>{})
   $('home').inert = false
   try{
@@ -331,6 +345,6 @@ try {
 } catch (error) {
   console.error(error)
   $('home').inert = false
-  $('home').innerHTML = '<div class="panel stack"><h2>Armazenamento indisponível</h2><p>Libere espaço ou habilite os dados de sites no Chrome e reabra o aplicativo.</p><button class="primary">Tentar de novo</button></div>'
+  $('home').innerHTML = '<div class="panel stack"><h2>Armazenamento indisponível</h2><p>Não apague os dados. Feche outras abas do app e tente novamente.</p><button class="primary">Tentar de novo</button></div>'
   $('home').querySelector('button').onclick = () => location.reload()
 }

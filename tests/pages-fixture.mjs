@@ -20,6 +20,7 @@ if(process.argv[1]?.endsWith('pages-fixture.mjs')){
   const {env,publicKey}=fixture()
   const folder=mkdtempSync(join(tmpdir(),'alphilla-v5-'))
   build(folder,publicKey.export({format:'pem',type:'spki'}))
+  if(process.argv.includes('--p0'))console.log(folder)
   const host=createServer(async(req,res)=>{
     const url='http://127.0.0.1:'+host.address().port+req.url
     const path=new URL(url).pathname

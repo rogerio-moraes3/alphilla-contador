@@ -18,17 +18,19 @@ export function activity(id){
 }
 export const typeName=k=>k==='delivery'?'Entrega':k==='both'?'Registro':'Corrida'
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s/g,'')
+export const archived=id=>labels.get(id)?.archived===true
+const validPlatform=id=>typeof id==='string'&&(BASE.includes(id)||/^p-[a-f0-9-]{36}$/.test(id))
 function checkedCatalog(list){
   const ids=new Set(),names=new Set()
-  const out=list.map(({id,name,color,kind})=>{
-    check(typeof id==='string'&&(BASE.includes(id)||/^p-[a-f0-9-]{36}$/.test(id))&&!ids.has(id))
+  const out=list.map(({id,name,color,kind,archived})=>{
+    check(validPlatform(id)&&!ids.has(id))
     check(typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=48&&!/[\x00-\x1f]/.test(name))
     check(!names.has(normalize(name)),'Já existe uma plataforma com esse nome.')
     check(typeof color==='string'&&(!color||/^#[a-f0-9]{6}$/i.test(color))&&['driver','delivery','both','auto'].includes(kind))
     ids.add(id);names.add(normalize(name))
-    return {id,name,color,kind}
+    check(archived===undefined||typeof archived==='boolean')
+    return {id,name,color,kind,...(archived?{archived:true}:{})}
   })
-  check(BASE.every(id=>ids.has(id)))
   return out
 }
 export const defaults = Object.freeze({
@@ -183,12 +185,84 @@ export async function init() {
     return prefsOf(stores.settings)
   })
 }
+// Antes do primeiro desenho, reconcilie referências da V6 em uma transação.
+// O cursor salta para a próxima plataforma sem ler as corridas individualmente.
+function referenced(entries){
+  return new Promise((resolve,reject)=>{
+    const ids=new Set(), q=entries.index('platformDate').openKeyCursor()
+    q.onerror=()=>reject(q.error)
+    q.onsuccess=()=>{
+      const c=q.result
+      if(!c)return resolve(ids)
+      const id=c.key[0]
+      if(validPlatform(id))ids.add(id)
+      c.continue([id,[]])
+    }
+  })
+}
+function recoverCatalog(raw,refs){
+  const list=[],ids=new Set(),names=new Set()
+  const add=(source,missing=false)=>{
+    const id=source?.id
+    if(!validPlatform(id)||ids.has(id))return
+    const base=BASE.includes(id)?id:'Recuperada '+(list.length+1)
+    let name=typeof source.name==='string'?source.name.trim():''
+    if(!name||name.length>48||/[\x00-\x1f]/.test(name))name=base
+    const original=name
+    for(let i=2;names.has(normalize(name));i++)name=original.slice(0,38)+' ('+i+')'
+    names.add(normalize(name));ids.add(id)
+    const kind=['auto','driver','delivery','both'].includes(source.kind)?source.kind:'auto'
+    const color=typeof source.color==='string'&&/^#[a-f0-9]{6}$/i.test(source.color)?source.color:''
+    list.push({id,name,kind,color,...(missing||source.archived===true?{archived:true}:{})})
+  }
+  const original=Array.isArray(raw.catalog)?raw.catalog:catalog(defaults)
+  for(const item of original)add(item)
+  const hidden=Array.isArray(raw.hidden)?[...new Set(raw.hidden.filter(validPlatform))]:[]
+  for(const id of [...hidden,...refs])add({id},true)
+  const repaired={...defaults,...raw,hidden,catalog:list}
+  if(typeof repaired.values!=='boolean')repaired.values=defaults.values
+  if(!['dark','light'].includes(repaired.theme))repaired.theme=defaults.theme
+  if(!['rides','revenue'].includes(repaired.goalType))repaired.goalType=defaults.goalType
+  if(!integer(repaired.rides,1,9999))repaired.rides=defaults.rides
+  if(!integer(repaired.revenue,1,999999999))repaired.revenue=defaults.revenue
+  if(repaired.schedule!==undefined){
+    try{preferences({...defaults,schedule:repaired.schedule})}catch{delete repaired.schedule}
+  }
+  if(!['both','driver','delivery'].includes(repaired.profile))delete repaired.profile
+  return preferences(repaired)
+}
+export function startup(){
+  const date=localDate()
+  return run(ALL,true,async stores=>{
+    const {settings,entries}=stores
+    const [raw,done,rows]=await Promise.all([read(settings.get('prefs')),read(settings.get('catalog61')),read(entries.index('date').getAll(date))])
+    let config
+    try{config=preferences(raw??defaults)}catch{/* preservar o original antes do reparo */}
+    if(!done||!config||rows.some(x=>x.type==='ride'&&!catalog(config).some(p=>p.id===x.platform))){
+      const refs=await referenced(entries)
+      if(!config||[...refs].some(id=>!catalog(config).some(x=>x.id===id))){
+        config=recoverCatalog(raw??defaults,refs)
+        if(raw&&!await read(settings.get('before61')))settings.put(raw,'before61')
+        settings.put(config,'prefs')
+      }
+      settings.put(true,'catalog61')
+    }
+    const goal=await snapshot(stores,date)
+    try{goalFields(goal)}catch{
+      settings.put(goal,'before61-goal-'+date)
+      Object.assign(goal,goalFields(config))
+      stores.goals.put(goal)
+    }
+    return {config,date,data:{entries:rows.sort(latest),goal}}
+  })
+}
 export const getPrefs = () => run(['settings'], false, ({ settings }) => prefsOf(settings))
 export function savePrefs(patch) {
   if (['goalType','rides','revenue','schedule','catalog','profile'].some(key => key in patch)) requireWrite()
   const date = localDate()
   return run(['settings', 'goals'], true, async ({ settings, goals }) => {
     const old = await prefsOf(settings)
+    if(patch.original)check(patch.original===JSON.stringify([catalog(old),old.hidden]),'Lista alterada em outra aba. Reabra as plataformas.')
     const next = preferences({ ...old, ...patch })
     if (patch.catalog) check(catalog(old).every(item=>next.catalog?.some(x=>x.id===item.id)), 'Lista alterada. Reabra as plataformas.')
     if (next.goalType === 'revenue' && old.goalType !== 'revenue') next.values = true
@@ -245,7 +319,7 @@ export function putEntry(input, expected) {
     }
     if (typeof row.time === 'string' && row.time.length === 5) row.time += ':00'
     if(row.type==='ride'&&(!previous||previous.platform!==row.platform))row.activity=activity(row.platform)
-    if(row.type==='ride'&&!BASE.includes(row.platform))check(catalog(await prefsOf(settings)).some(p=>p.id===row.platform),'Plataforma alterada. Atualize a tela.')
+    if(row.type==='ride'&&previous?.platform!==row.platform)check(catalog(await prefsOf(settings)).some(p=>p.id===row.platform&&!p.archived),'Plataforma alterada. Atualize a tela.')
     const entry = validateEntry(row)
     await snapshot(stores, entry.date)
     if (previous) entries.put(entry)
@@ -292,7 +366,7 @@ export function setCount(date, platform, count, expectedIds, expectedRows) {
   const time = localTime()
   return run(ALL, true, async stores => {
     const { entries, settings } = stores
-    if(!BASE.includes(platform))check(catalog(await prefsOf(settings)).some(p=>p.id===platform),'Atualize as plataformas.')
+    check(catalog(await prefsOf(settings)).some(p=>p.id===platform&&!p.archived),'Atualize as plataformas.')
     const index=entries.index('platformDate')
     const rows=expectedRows && (await read(index.getAll(keyRange))).reverse()
     if(rows)check(JSON.stringify(rows)===JSON.stringify(expectedRows),'Registros alterados. Confira novamente.')

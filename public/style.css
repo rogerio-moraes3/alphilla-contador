@@ -331,3 +331,8 @@ dialog{margin:auto;max-height:90dvh;overflow:auto}
 #guide .lime{margin-right:6px}
 
 #restore-row{pointer-events:none;bottom:max(80px,env(safe-area-inset-bottom))}#restore-row button{pointer-events:auto}
+
+#boot-failure{display:none}
+#home[inert]+#boot-failure{display:grid;position:fixed;z-index:20;inset:18% 5% auto;padding:20px;visibility:hidden;animation:show-retry 0s 6s forwards}
+@keyframes show-retry{to{visibility:visible}}
+#boot-failure a{padding:16px;text-align:center;border-radius:12px}

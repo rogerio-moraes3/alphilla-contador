@@ -1,5 +1,5 @@
 import {premium} from './access.js'
-import { BASE,unit,typeName,titleOf,colorOf,PLATFORMS, localDate, localTime, day, range, putEntry, removeEntry, setCount } from './db.js'
+import { archived,BASE,unit,typeName,titleOf,colorOf,PLATFORMS, localDate, localTime, day, range, putEntry, removeEntry, setCount } from './db.js'
 import { money, parseMoney, escapeHTML, brDate } from './ui.js'
 
 // Aritmética de datas em UTC para não perder dias ao atravessar o horário de verão.
@@ -63,6 +63,7 @@ export function summarize({ entries, goals }, { type = '', platform = '', search
     include(all, entry)
     if (complete.has(entry.date)) include(worked, entry)
     if (entry.type === 'ride') {
+      if(!Object.hasOwn(platforms,entry.platform))Object.defineProperty(platforms,entry.platform,{value:empty(),enumerable:true})
       include(platforms[entry.platform], entry)
       if (entry.amount == null) missing++
     }
@@ -74,7 +75,7 @@ export function summarize({ entries, goals }, { type = '', platform = '', search
 
 const currency = amount => amount == null ? 'Não informado' : money(amount)
 const platformLabel = p => `<b class="hist-brand hist-p${BASE.indexOf(p)}" style="color:${colorOf(p)}">${escapeHTML(titleOf(p))}</b>`
-const platformOptions = ()=>PLATFORMS.map(p => `<option value="${p}">${escapeHTML(titleOf(p))}</option>`).join('')
+const platformOptions = (all=true,current)=>PLATFORMS.filter(p=>all||!archived(p)||p===current).map(p => `<option value="${p}">${escapeHTML(titleOf(p))}</option>`).join('')
 const plural=()=>unit(true)[0].toUpperCase()+unit(true).slice(1)
 const metric = (label, value, color = '') => `<div class="hist-metric"><span>${label}</span><b class="${color}">${value}</b></div>`
 const avgCount = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
@@ -99,7 +100,7 @@ function report(stats, start, end, goals, filtered) {
       ${metric('Saldo', money(balance), balance < 0 ? 'negative' : balance ? 'hist-accent' : 'zero')}
     </div>
     <table class="hist-table"><thead><tr><th>Plataforma</th><th>${plural()}</th><th>Receitas</th></tr></thead>
-      <tbody>${PLATFORMS.map(p => `<tr><th>${platformLabel(p)}</th><td>${platforms[p].rides}</td><td>${money(platforms[p].revenue)}</td></tr>`).join('')}</tbody>
+      <tbody>${Object.keys(platforms).filter(p=>!archived(p)||platforms[p].rides).map(p => `<tr><th>${platformLabel(p)}</th><td>${platforms[p].rides}</td><td>${money(platforms[p].revenue)}</td></tr>`).join('')}</tbody>
     </table>
     <div class="hist-totals">
       ${metric(plural()+' sem valor informado', missing)}
@@ -351,7 +352,7 @@ function mount(root, ctx, editing, kind = '') {
   return refresh()
 }
 
-const platformField = ()=>`<label>Plataforma<select name="platform">${platformOptions()}</select></label>`
+const platformField = current=>`<label>Plataforma<select required name="platform">${platformOptions(false,current)}</select></label>`
 function fieldsFor(entry) {
   const ride = entry.type === 'ride'
   if (entry.type === 'count') return `
@@ -362,7 +363,7 @@ function fieldsFor(entry) {
     <label>Nova quantidade<input name="count" type="number" min="0" max="9999" required inputmode="numeric"></label>
     <p class="muted hist-note">Ao aumentar, serão criados registros individuais sem valor informado. Ao diminuir, os registros mais recentes e seus respectivos valores serão excluídos.</p>`
   return `<h2>${entry.id ? 'Editar' : 'Nova'} ${ride ? unit() : 'despesa'}</h2>
-    ${ride ? platformField() : ''}
+    ${ride ? platformField(entry.platform) : ''}
     <label>Valor (R$)${ride ? ' · opcional' : ''}
       <input name="amount" type="text" inputmode="decimal" placeholder="0,00" ${ride ? '' : 'required'}></label>
     ${ride ? '<p class="muted hist-note">Deixe em branco se o valor não foi informado.</p>' :
@@ -410,7 +411,7 @@ function detail(root, ctx, view, refresh, entry, entries,no) {
     }
     inputs.platform.onchange()
   } else {
-    if (ride) inputs.platform.value = entry.platform || PLATFORMS[0]
+    if (ride) inputs.platform.value = entry.platform || inputs.platform.options[0]?.value || ''
     else inputs.description.value = entry.description || ''
     if (entry.amount != null) inputs.amount.value = (entry.amount / 100).toFixed(2).replace('.', ',')
   }
